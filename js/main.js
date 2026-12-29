@@ -103,6 +103,14 @@ function bootstrap() {
     status: document.getElementById("hud-status"),
     canvasInfo: document.getElementById("hud-canvas-info"),
     menuOverlay: document.getElementById("start-menu"),
+    resultOverlay: document.getElementById("result-overlay"),
+    resultBadge: document.getElementById("result-badge"),
+    resultTitle: document.getElementById("result-title"),
+    resultSubtitle: document.getElementById("result-subtitle"),
+    resultScore: document.getElementById("result-score"),
+    resultMoves: document.getElementById("result-moves"),
+    resultWater: document.getElementById("result-water"),
+    nextLevelBtn: document.getElementById("btn-next-level"),
     levelSummary: document.getElementById("selected-level-summary"),
     levelButtons,
     fillBtn,
@@ -152,6 +160,20 @@ function bootstrap() {
 
   if (resetBtn) {
     resetBtn.addEventListener("click", () => game.reset());
+  }
+
+  const nextLevelBtn = document.getElementById("btn-next-level");
+  const replayBtn = document.getElementById("btn-replay");
+  const resultMenuBtn = document.getElementById("btn-result-menu");
+
+  if (nextLevelBtn) {
+    nextLevelBtn.addEventListener("click", () => game.nextLevel());
+  }
+  if (replayBtn) {
+    replayBtn.addEventListener("click", () => game.replay());
+  }
+  if (resultMenuBtn) {
+    resultMenuBtn.addEventListener("click", () => game.openMenu());
   }
 
   // Expose instance for quick inspection during development

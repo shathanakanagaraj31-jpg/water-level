@@ -151,6 +151,23 @@ export class Game {
     this.render();
   }
 
+  nextLevel() {
+    const nextId = Math.min(LEVEL_PRESETS.length, this.selectedLevel + 1);
+    this.selectLevel(nextId);
+    this.start();
+  }
+
+  replay() {
+    this._handleDragEnd();
+    const { worldTime, waveTime } = this.state;
+    this.state = createInitialState(this.config, this.selectedLevel);
+    this.state.worldTime = worldTime;
+    this.state.waveTime = waveTime;
+    this.state.phase = "playing";
+    this.syncHud();
+    this.render();
+  }
+
   reset() {
     this._handleDragEnd();
     const wasPlaying = this.state.phase === "playing";
@@ -411,6 +428,33 @@ export class Game {
     }
     if (this.hud.menuOverlay) {
       this.hud.menuOverlay.classList.toggle("is-hidden", this.state.phase !== "ready");
+    }
+    if (this.hud.resultOverlay) {
+      const isWon = this.state.phase === "won";
+      const isLost = this.state.phase === "out_of_moves" || this.state.phase === "gameover";
+      this.hud.resultOverlay.classList.toggle("is-hidden", !isWon && !isLost);
+      if (isWon || isLost) {
+        if (this.hud.resultBadge) {
+          this.hud.resultBadge.textContent = isWon ? "Level Complete" : "Try Again";
+        }
+        if (this.hud.resultTitle) {
+          this.hud.resultTitle.textContent = isWon ? "WELL DONE!" : "OUT OF MOVES";
+        }
+        if (this.hud.resultSubtitle) {
+          this.hud.resultSubtitle.textContent = isWon
+            ? `Level ${this.state.level} target reached and held steady.`
+            : `Reach ${Math.round(this.state.targetWaterLevel * 100)}% before running out of moves.`;
+        }
+        if (this.hud.resultScore) this.hud.resultScore.textContent = String(this.state.score);
+        if (this.hud.resultMoves) this.hud.resultMoves.textContent = String(this.state.movesRemaining);
+        if (this.hud.resultWater) {
+          this.hud.resultWater.textContent = `${Math.round(this.state.waterLevel * 100)}%`;
+        }
+        if (this.hud.nextLevelBtn) {
+          const hasNext = isWon && this.selectedLevel < LEVEL_PRESETS.length;
+          this.hud.nextLevelBtn.style.display = hasNext ? "" : "none";
+        }
+      }
     }
     if (this.hud.levelSummary) {
       const preset = getLevelPreset(this.selectedLevel);

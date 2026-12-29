@@ -10,7 +10,7 @@
     <main class="game-shell">
       <header class="hud" aria-label="Game status">
         <div class="title-group">
-          <span class="phase-tag">Phase 12 · Level 1</span>
+          <span class="phase-tag">Phase 13 · Level 1 Gameplay</span>
           <h1>Water Level</h1>
         </div>
 
@@ -92,8 +92,41 @@
                 </svg>
               </button>
               <p id="selected-level-summary" class="level-summary">
-                Level 1: Coral Bay · Start 42% → Target 72%
+                Level 1: Coral Bay · Start 40% → Target 70%
               </p>
+            </div>
+          </div>
+        </div>
+
+        <div id="result-overlay" class="menu-overlay is-hidden" role="dialog" aria-modal="false" aria-labelledby="result-title">
+          <div class="menu-card result-card">
+            <div class="menu-header">
+              <span id="result-badge" class="phase-tag">Level Complete</span>
+              <h2 id="result-title" class="menu-title">WELL DONE!</h2>
+              <p id="result-subtitle" class="menu-subtitle">Target water level reached and held steady.</p>
+            </div>
+            <div class="result-stats">
+              <div class="stat">
+                <span class="stat-label">Score</span>
+                <strong id="result-score">0</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Moves Left</span>
+                <strong id="result-moves">0</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Water</span>
+                <strong id="result-water">70%</strong>
+              </div>
+            </div>
+            <div class="result-actions">
+              <button id="btn-next-level" type="button" class="btn-play">
+                <span>Next Level</span>
+              </button>
+              <div class="buttons">
+                <button id="btn-replay" type="button" class="btn btn-secondary">Replay</button>
+                <button id="btn-result-menu" type="button" class="btn btn-secondary">Menu</button>
+              </div>
             </div>
           </div>
         </div>
