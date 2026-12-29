@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from "./config.js";
-import { LEVEL_PRESETS, getLevelPreset } from "./level.js";
+import { LEVEL_PRESETS, getLevelPlatforms, getLevelPreset } from "./level.js";
 import { createInitialState } from "./state.js";
 import { InputManager } from "./input.js";
 import { renderGame, setupCanvas } from "./renderer.js";
@@ -330,7 +330,15 @@ export class Game {
         });
       }
     };
-    stepPhysics(this.state.objects, this.state, dt, this.config, undefined, undefined, onImpact);
+    stepPhysics(
+      this.state.objects,
+      this.state,
+      dt,
+      this.config,
+      undefined,
+      getLevelPlatforms(this.state.level),
+      onImpact
+    );
 
     // Update fading collision impact rings
     const effects = this.state.impactEffects;

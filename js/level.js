@@ -200,6 +200,47 @@ export function getLevelPreset(levelId) {
   return LEVEL_PRESETS.find((lvl) => lvl.id === Number(levelId)) || LEVEL_PRESETS[0];
 }
 
+/**
+ * Additional platforms and solid obstacles introduced in Level 2 ("Sunlit Reef") and higher.
+ */
+export const LEVEL_2_OBSTACLES = Object.freeze([
+  Object.freeze({
+    id: "reef-baffle-mid",
+    x: 622,
+    y: 298,
+    width: 28,
+    height: 150,
+    style: "obstacle",
+    bodyColor: "#475569",
+    bodyDark: "#1e293b",
+    capColor: "#f59e0b",
+    accentColor: "#fde68a",
+  }),
+  Object.freeze({
+    id: "reef-step-right",
+    x: 915,
+    y: 230,
+    width: 175,
+    height: 22,
+    style: "coral",
+    bodyColor: "#0f766e",
+    bodyDark: "#134e4a",
+    capColor: "#2dd4bf",
+    accentColor: "#99f6e4",
+  }),
+]);
+
+/**
+ * Returns the active solid platforms & obstacles for a given level.
+ */
+export function getLevelPlatforms(levelId = 1) {
+  const id = Number(levelId);
+  if (id >= 2) {
+    return Object.freeze([...TANK_PLATFORMS, ...LEVEL_2_OBSTACLES]);
+  }
+  return TANK_PLATFORMS;
+}
+
 export const LEVEL_DATA = Object.freeze({
   bounds: Object.freeze({ x, y, width, height, right, bottom, wallThickness, floorThickness }),
   walls: TANK_WALLS,

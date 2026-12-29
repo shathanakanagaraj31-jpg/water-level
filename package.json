@@ -1,8 +1,8 @@
 {
   "name": "water-level",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 14: Level 1 victory screen, score breakdown, and Next Level button).",
+  "description": "Water Level — HTML5 Canvas game (Phase 15: medium Level 2 with extra objects, platforms, and obstacles).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",

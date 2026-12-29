@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from "./config.js";
-import { LEVEL_DATA } from "./level.js";
+import { LEVEL_DATA, getLevelPlatforms } from "./level.js";
 import { sampleWaterSurfaceOffset } from "./waterSimulation.js";
 import { drawSprite } from "./sprites.js";
 
@@ -738,8 +738,9 @@ function drawPlatforms(ctx, state, config) {
   const visualLevel =
     Number.isFinite(state?.displayWaterLevel) ? state.displayWaterLevel : (state?.waterLevel ?? 0);
   const surfaceY = tank.y + tank.height * (1 - visualLevel);
+  const platforms = getLevelPlatforms(state?.level || 1);
 
-  for (const p of LEVEL_DATA.platforms) {
+  for (const p of platforms) {
     // Soft drop shadow beneath each platform
     ctx.fillStyle = "rgba(3, 22, 38, 0.28)";
     drawRoundedRectPath(ctx, p.x + 3, p.y + 6, p.width, p.height, 9);
