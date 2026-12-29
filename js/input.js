@@ -8,7 +8,17 @@ import { getValveHit } from "./waterSystem.js";
 export class InputManager {
   constructor(
     targetElement,
-    { onStart, onReset, onMenu, onSelectLevel, onPointerDown, onPointerMove, onPointerUp, config = GAME_CONFIG } = {}
+    {
+      onStart,
+      onReset,
+      onMenu,
+      onSelectLevel,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onMoveStart,
+      config = GAME_CONFIG,
+    } = {}
   ) {
     this.targetElement = targetElement;
     this.onStart = onStart;
@@ -18,6 +28,7 @@ export class InputManager {
     this.onPointerDown = onPointerDown;
     this.onPointerMove = onPointerMove;
     this.onPointerUp = onPointerUp;
+    this.onMoveStart = onMoveStart;
     this.config = config;
     this.keys = new Set();
     this.pointer = { x: 0, y: 0, isDown: false };
@@ -93,10 +104,22 @@ export class InputManager {
   }
 
   _handleKeyDown(event) {
+    const wasDown = this.keys.has(event.code);
     this.keys.add(event.code);
 
     if (event.code === "ArrowUp" || event.code === "ArrowDown") {
       event.preventDefault();
+    }
+
+    if (
+      !wasDown &&
+      this.onMoveStart &&
+      (event.code === "ArrowUp" ||
+        event.code === "KeyW" ||
+        event.code === "ArrowDown" ||
+        event.code === "KeyS")
+    ) {
+      this.onMoveStart();
     }
 
     if (event.code === "Space" || event.code === "Enter") {
@@ -136,6 +159,9 @@ export class InputManager {
     this.pointer.isDown = true;
     this._updatePointerCoords(event);
     this.activeCanvasValve = getValveHit(this.pointer, this.config);
+    if (this.activeCanvasValve && this.onMoveStart) {
+      this.onMoveStart();
+    }
     if (!this.activeCanvasValve && this.onPointerDown) {
       this.onPointerDown(this.pointer);
     }

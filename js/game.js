@@ -11,6 +11,7 @@ import {
   stepWaterSurface,
 } from "./waterSimulation.js";
 import { findObjectAtPoint, getHalfExtents, stepPhysics } from "./physics.js";
+import { computeLiveScore, getHudViewModel, spendMove } from "./hud.js";
 
 export class Game {
   constructor(canvas, hudElements = {}, config = GAME_CONFIG, container = canvas.parentElement) {
@@ -46,6 +47,7 @@ export class Game {
       onPointerDown: (pointer) => this._handleDragStart(pointer),
       onPointerMove: (pointer) => this._handleDragMove(pointer),
       onPointerUp: () => this._handleDragEnd(),
+      onMoveStart: () => this.consumeMove(),
     });
 
     this.rafId = null;
@@ -54,6 +56,8 @@ export class Game {
     this.lastTimestamp = 0;
     this._lastHudWater = -1;
     this._lastHudFlow = "";
+    this._lastHudScore = -1;
+    this._lastHudMoves = -1;
 
     this._tick = this._tick.bind(this);
     this._handleResize = this._handleResize.bind(this);
@@ -161,6 +165,16 @@ export class Game {
     this.render();
   }
 
+  consumeMove() {
+    if (this.state.phase !== "playing") return false;
+    const spent = spendMove(this.state);
+    if (spent) {
+      this.state.score = computeLiveScore(this.state);
+      this.syncHud();
+    }
+    return spent;
+  }
+
   setFillActive(active) {
     this.input.setVirtualControl("fill", active);
   }
@@ -172,16 +186,21 @@ export class Game {
   adjustWaterLevel(delta) {
     if (this.state.phase !== "playing") return;
     nudgeWaterLevel(this.state, delta, this.config);
+    this.state.score = computeLiveScore(this.state);
     disturbWaterSurface(this.state.waterSurface, delta > 0 ? 0.08 : 0.92, delta > 0 ? 110 : -85, 3);
     this.syncWaterHud();
     this.render();
   }
 
-  setWaterLevel(level) {
+  setWaterLevel(level, countMove = false) {
     if (this.state.phase !== "playing") return;
+    if (countMove) {
+      this.consumeMove();
+    }
     const prev = this.state.waterLevel;
     const target = Math.min(1, Math.max(0, level));
     nudgeWaterLevel(this.state, target - prev, this.config);
+    this.state.score = computeLiveScore(this.state);
     const delta = this.state.waterLevel - prev;
     if (Math.abs(delta) > 0.005) {
       disturbWaterSurface(this.state.waterSurface, delta > 0 ? 0.08 : 0.92, delta > 0 ? 85 : -65, 3);
@@ -221,11 +240,39 @@ export class Game {
       this.state.elapsedTime += dt;
       const controls = this.input.getWaterControls();
       stepWaterSystem(this.state, controls, dt, this.config);
+      this.state.score = computeLiveScore(this.state);
 
-      // Update live HUD whenever displayed water percent or flow state changes
+      // Track target stability hold -> Win, or empty moves while unmatched -> Out of Moves
+      if (this.state.waterStatus === "matched") {
+        this.state.holdMatchTime = (this.state.holdMatchTime || 0) + dt;
+        if (this.state.holdMatchTime >= 1.25 && !controls.fill && !controls.drain) {
+          this.state.phase = "won";
+          this.input.setVirtualControl("fill", false);
+          this.input.setVirtualControl("drain", false);
+          this.syncHud();
+        }
+      } else {
+        this.state.holdMatchTime = 0;
+        if (
+          this.state.movesRemaining <= 0 &&
+          !controls.fill &&
+          !controls.drain &&
+          Math.abs(this.state.flowRate) < 0.002
+        ) {
+          this.state.phase = "out_of_moves";
+          this.syncHud();
+        }
+      }
+
+      // Update live HUD whenever displayed metrics change
       const displayWater = Math.round(this.state.waterLevel * 100);
       const flowKey = this._getFlowKey();
-      if (displayWater !== this._lastHudWater || flowKey !== this._lastHudFlow) {
+      if (
+        displayWater !== this._lastHudWater ||
+        flowKey !== this._lastHudFlow ||
+        this.state.score !== this._lastHudScore ||
+        this.state.movesRemaining !== this._lastHudMoves
+      ) {
         this.syncWaterHud();
       }
     }
@@ -292,28 +339,36 @@ export class Game {
   }
 
   syncWaterHud() {
+    const vm = getHudViewModel(this.state);
     const displayWater = Math.round(this.state.waterLevel * 100);
     const displayTarget = Math.round(this.state.targetWaterLevel * 100);
     const flowKey = this._getFlowKey();
-    const flowLabels = {
-      filling: "Filling ▲",
-      draining: "Draining ▼",
-      matched: "Matched ✓",
-      steady: "Steady",
-    };
 
     this._lastHudWater = displayWater;
     this._lastHudFlow = flowKey;
+    this._lastHudScore = this.state.score;
+    this._lastHudMoves = this.state.movesRemaining;
 
     if (this.hud.water) {
-      this.hud.water.textContent = `${displayWater}%`;
+      this.hud.water.textContent = vm.waterText;
+      this.hud.water.dataset.matched = String(vm.isMatched);
     }
-    if (this.hud.target) {
-      this.hud.target.textContent = `${displayTarget}%`;
+    if (this.hud.waterSub) {
+      this.hud.waterSub.textContent = vm.waterSubtext;
     }
-    if (this.hud.flow) {
-      this.hud.flow.textContent = flowLabels[flowKey];
-      this.hud.flow.dataset.state = flowKey;
+    if (this.hud.score) {
+      this.hud.score.textContent = vm.scoreText;
+    }
+    if (this.hud.moves) {
+      this.hud.moves.textContent = vm.movesText;
+      this.hud.moves.dataset.tone = vm.movesTone;
+    }
+    if (this.hud.movesSub) {
+      this.hud.movesSub.textContent = vm.movesSubtext;
+    }
+    if (this.hud.status) {
+      this.hud.status.textContent = vm.statusText;
+      this.hud.status.dataset.status = vm.statusKey;
     }
     if (this.hud.fillBtn) {
       this.hud.fillBtn.classList.toggle("is-active", this.state.isFilling);
@@ -328,7 +383,7 @@ export class Game {
     }
     if (this.hud.waterGaugeFill) {
       this.hud.waterGaugeFill.style.width = `${displayWater}%`;
-      this.hud.waterGaugeFill.classList.toggle("is-matched", this.state.waterStatus === "matched");
+      this.hud.waterGaugeFill.classList.toggle("is-matched", vm.isMatched);
     }
     if (this.hud.waterGaugeTarget) {
       this.hud.waterGaugeTarget.style.left = `${displayTarget}%`;
@@ -337,18 +392,10 @@ export class Game {
 
   syncHud() {
     const isPlaying = this.state.phase === "playing";
-    const statusLabels = {
-      ready: "Menu",
-      playing: "Playing",
-      paused: "Paused",
-      gameover: "Game Over",
-    };
+    const vm = getHudViewModel(this.state);
 
-    if (this.hud.level) this.hud.level.textContent = String(this.state.level);
-    if (this.hud.score) this.hud.score.textContent = String(this.state.score);
-    if (this.hud.status) {
-      this.hud.status.textContent = statusLabels[this.state.phase] || this.state.phase;
-    }
+    if (this.hud.level) this.hud.level.textContent = vm.levelText;
+    if (this.hud.levelSub) this.hud.levelSub.textContent = vm.levelName;
     if (this.hud.fillBtn) {
       this.hud.fillBtn.disabled = !isPlaying;
     }
@@ -369,7 +416,7 @@ export class Game {
       const preset = getLevelPreset(this.selectedLevel);
       this.hud.levelSummary.textContent = `Level ${preset.id}: ${preset.name} · Start ${Math.round(
         preset.initialWaterLevel * 100
-      )}% → Target ${Math.round(preset.targetWaterLevel * 100)}%`;
+      )}% → Target ${Math.round(preset.targetWaterLevel * 100)}% · ${preset.maxMoves} moves`;
     }
     if (this.hud.levelButtons) {
       for (const btn of this.hud.levelButtons) {

@@ -23,11 +23,16 @@ export function createInitialState(config = GAME_CONFIG, levelId = 1) {
   const diff = clampedWater - clampedTarget;
   const columns = config.wave?.columns || 48;
 
+  const maxMoves = preset?.maxMoves || 10;
+
   return {
-    phase: "ready", // "ready" | "playing" | "paused" | "gameover"
+    phase: "ready", // "ready" | "playing" | "paused" | "won" | "out_of_moves"
     level: preset ? preset.id : 1,
     levelName: preset ? preset.name : "Coral Bay",
     score: 0,
+    maxMoves,
+    movesRemaining: maxMoves,
+    holdMatchTime: 0,
     waterLevel: clampedWater,
     displayWaterLevel: clampedWater,
     targetWaterLevel: clampedTarget,

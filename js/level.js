@@ -163,6 +163,7 @@ export const LEVEL_PRESETS = Object.freeze([
     difficulty: "Easy",
     initialWaterLevel: 0.42,
     targetWaterLevel: 0.72,
+    maxMoves: 12,
     accent: "#2dd4bf",
   }),
   Object.freeze({
@@ -171,6 +172,7 @@ export const LEVEL_PRESETS = Object.freeze([
     difficulty: "Normal",
     initialWaterLevel: 0.3,
     targetWaterLevel: 0.65,
+    maxMoves: 10,
     accent: "#38bdf8",
   }),
   Object.freeze({
@@ -179,6 +181,7 @@ export const LEVEL_PRESETS = Object.freeze([
     difficulty: "Hard",
     initialWaterLevel: 0.22,
     targetWaterLevel: 0.8,
+    maxMoves: 8,
     accent: "#c084fc",
   }),
   Object.freeze({
@@ -187,6 +190,7 @@ export const LEVEL_PRESETS = Object.freeze([
     difficulty: "Expert",
     initialWaterLevel: 0.58,
     targetWaterLevel: 0.88,
+    maxMoves: 7,
     accent: "#fb923c",
   }),
 ]);
