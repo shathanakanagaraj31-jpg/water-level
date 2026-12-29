@@ -12,6 +12,7 @@ import {
 } from "./waterSimulation.js";
 import { findObjectAtPoint, getHalfExtents, stepPhysics } from "./physics.js";
 import { computeLiveScore, computeScoreBreakdown, getHudViewModel, spendMove } from "./hud.js";
+import { AudioManager } from "./audio.js";
 
 export class Game {
   constructor(canvas, hudElements = {}, config = GAME_CONFIG, container = canvas.parentElement) {
@@ -21,6 +22,7 @@ export class Game {
     this.config = config;
     this.selectedLevel = 1;
     this.unlockedLevel = this._loadUnlockedLevel();
+    this.audio = new AudioManager();
 
     const { ctx, metrics } = setupCanvas(canvas, container, config);
     this.ctx = ctx;
@@ -169,6 +171,8 @@ export class Game {
   }
 
   start() {
+    this.audio.unlock();
+    this.audio.playButton();
     if (this.state.phase === "playing") return;
     this.state.phase = "playing";
     this.syncHud();
@@ -237,6 +241,8 @@ export class Game {
 
   adjustWaterLevel(delta) {
     if (this.state.phase !== "playing") return;
+    this.audio.unlock();
+    this.audio.playWaterStep(delta);
     nudgeWaterLevel(this.state, delta, this.config);
     this.state.score = computeLiveScore(this.state);
     disturbWaterSurface(this.state.waterSurface, delta > 0 ? 0.08 : 0.92, delta > 0 ? 110 : -85, 3);
@@ -301,6 +307,7 @@ export class Game {
           this.state.phase = "won";
           this.state.unlockedNext = this.unlockNextLevel();
           this._spawnVictoryBurst();
+          this.audio.playVictory();
           this.input.setVirtualControl("fill", false);
           this.input.setVirtualControl("drain", false);
           this.syncHud();
@@ -356,6 +363,7 @@ export class Game {
 
     // Run gravity, Archimedes buoyancy, drag, splashes, and full collisions on all sprites
     const onImpact = (hit) => {
+      this.audio.playCollision(Math.min(1, hit.impactSpeed / 260));
       if (this.state.impactEffects.length < 18) {
         this.state.impactEffects.push({
           x: hit.contactX,

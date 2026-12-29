@@ -147,7 +147,15 @@ function bootstrap() {
   const playBtn = document.getElementById("btn-play");
   const startBtn = document.getElementById("btn-start");
   const menuBtn = document.getElementById("btn-menu");
+  const muteBtn = document.getElementById("btn-mute");
   const resetBtn = document.getElementById("btn-reset");
+
+  if (muteBtn) {
+    muteBtn.addEventListener("click", () => {
+      const muted = game.audio.toggleMute();
+      muteBtn.textContent = muted ? "Sound: Off" : "Sound: On";
+    });
+  }
 
   if (playBtn) {
     playBtn.addEventListener("click", () => game.start());
