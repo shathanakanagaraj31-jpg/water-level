@@ -11,7 +11,7 @@ import {
   stepWaterSurface,
 } from "./waterSimulation.js";
 import { findObjectAtPoint, getHalfExtents, stepPhysics } from "./physics.js";
-import { computeLiveScore, getHudViewModel, spendMove } from "./hud.js";
+import { computeLiveScore, computeScoreBreakdown, getHudViewModel, spendMove } from "./hud.js";
 
 export class Game {
   constructor(canvas, hudElements = {}, config = GAME_CONFIG, container = canvas.parentElement) {
@@ -449,6 +449,17 @@ export class Game {
         if (this.hud.resultMoves) this.hud.resultMoves.textContent = String(this.state.movesRemaining);
         if (this.hud.resultWater) {
           this.hud.resultWater.textContent = `${Math.round(this.state.waterLevel * 100)}%`;
+        }
+        const breakdown = computeScoreBreakdown(this.state);
+        if (this.hud.resultStars) {
+          this.hud.resultStars.textContent = isWon
+            ? "★".repeat(breakdown.stars) + "☆".repeat(3 - breakdown.stars)
+            : "☆☆☆";
+        }
+        if (this.hud.resultBreakdown) {
+          this.hud.resultBreakdown.textContent = isWon
+            ? `Accuracy +${breakdown.accuracyPoints} · Moves +${breakdown.moveBonus} · Match +${breakdown.matchBonus} (×${breakdown.levelMultiplier})`
+            : `Try holding Shift for fine control when nearing ${Math.round(this.state.targetWaterLevel * 100)}%.`;
         }
         if (this.hud.nextLevelBtn) {
           const hasNext = isWon && this.selectedLevel < LEVEL_PRESETS.length;

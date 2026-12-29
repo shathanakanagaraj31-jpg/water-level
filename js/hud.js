@@ -10,16 +10,34 @@ export function spendMove(state) {
 }
 
 /**
- * Computes score based on target match accuracy, remaining moves, and level multiplier.
+ * Computes a detailed score breakdown and 1-3 star rating for the victory screen.
  */
-export function computeLiveScore(state) {
-  if (!state) return 0;
+export function computeScoreBreakdown(state) {
+  if (!state) {
+    return { accuracyPoints: 0, moveBonus: 0, matchBonus: 0, levelMultiplier: 1, total: 0, stars: 1 };
+  }
   const accuracy = Math.max(0, 1 - Math.abs(state.waterLevel - state.targetWaterLevel) / 0.5);
   const accuracyPoints = Math.round(accuracy * 100) * 5;
   const moveBonus = Math.max(0, state.movesRemaining || 0) * 100;
   const levelMultiplier = state.level || 1;
   const matchBonus = state.waterStatus === "matched" ? 500 : 0;
-  return (accuracyPoints + moveBonus + matchBonus) * levelMultiplier;
+  const total = (accuracyPoints + moveBonus + matchBonus) * levelMultiplier;
+
+  const moveRatio = state.maxMoves > 0 ? (state.movesRemaining || 0) / state.maxMoves : 0;
+  let stars = 1;
+  if (state.waterStatus === "matched") {
+    if (moveRatio >= 0.4) stars = 3;
+    else if (moveRatio >= 0.2) stars = 2;
+  }
+
+  return { accuracyPoints, moveBonus, matchBonus, levelMultiplier, total, stars };
+}
+
+/**
+ * Computes score based on target match accuracy, remaining moves, and level multiplier.
+ */
+export function computeLiveScore(state) {
+  return computeScoreBreakdown(state).total;
 }
 
 /**

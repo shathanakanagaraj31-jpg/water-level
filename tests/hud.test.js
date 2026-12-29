@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GAME_CONFIG } from "../js/config.js";
 import { createInitialState } from "../js/state.js";
-import { computeLiveScore, getHudViewModel, spendMove } from "../js/hud.js";
+import { computeLiveScore, computeScoreBreakdown, getHudViewModel, spendMove } from "../js/hud.js";
 
 test("spendMove decrements remaining moves only while playing and clamps at 0", () => {
   const state = createInitialState(GAME_CONFIG, 1);
@@ -55,4 +55,19 @@ test("getHudViewModel formats level, water, score, moves, and status tones", () 
   state.phase = "won";
   vm = getHudViewModel(state);
   assert.equal(vm.statusText, "Won!");
+});
+
+test("computeScoreBreakdown returns detailed points and 1-3 star rating", () => {
+  const state = createInitialState(GAME_CONFIG, 1);
+  state.phase = "won";
+  state.waterLevel = state.targetWaterLevel;
+  state.waterStatus = "matched";
+  state.movesRemaining = state.maxMoves;
+
+  const b = computeScoreBreakdown(state);
+  assert.equal(b.matchBonus, 500);
+  assert.equal(b.accuracyPoints, 500);
+  assert.equal(b.moveBonus, state.maxMoves * 100);
+  assert.equal(b.stars, 3);
+  assert.equal(b.total, (b.accuracyPoints + b.moveBonus + b.matchBonus) * b.levelMultiplier);
 });
