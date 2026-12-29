@@ -221,11 +221,16 @@ export function stepPhysics(
       const drag = obj.dragAir * (1 - submerged) + obj.dragWater * submerged;
       const dampingFactor = Math.max(0, 1 - drag * stepDt);
 
-      // Subtle lateral water current push while pouring or draining
+      // Subtle lateral water current push while pouring/draining + Level 3+ underwater currents
       let ax = 0;
       if (submerged > 0.08) {
         if (state.isFilling) ax += 28 * submerged * (1 / Math.max(0.6, obj.density));
         if (state.isDraining) ax += 22 * submerged * (1 / Math.max(0.6, obj.density));
+        if ((state.level || 1) >= 3) {
+          const depthRatio = Math.min(1, Math.max(0, (obj.y - surfaceY) / Math.max(1, tank.height * 0.5)));
+          const current = Math.sin((state.worldTime || 0) * 1.6 + depthRatio * 3.2) * 34;
+          ax += current * submerged * (1 / Math.max(0.75, obj.density));
+        }
       }
 
       obj.vx = (obj.vx + ax * stepDt) * dampingFactor;

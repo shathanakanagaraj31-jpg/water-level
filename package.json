@@ -1,8 +1,8 @@
 {
   "name": "water-level",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 18: difficult Level 3 with counter-phase obstacles and extra objects).",
+  "description": "Water Level — HTML5 Canvas game (Phase 19: Level 3 advanced underwater currents and multi-object physics).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",
