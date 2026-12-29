@@ -6,12 +6,18 @@ import { getValveHit } from "./waterSystem.js";
  * Tracks keyboard, pointer, and on-screen button controls mapped into logical canvas coordinates.
  */
 export class InputManager {
-  constructor(targetElement, { onStart, onReset, onMenu, onSelectLevel, config = GAME_CONFIG } = {}) {
+  constructor(
+    targetElement,
+    { onStart, onReset, onMenu, onSelectLevel, onPointerDown, onPointerMove, onPointerUp, config = GAME_CONFIG } = {}
+  ) {
     this.targetElement = targetElement;
     this.onStart = onStart;
     this.onReset = onReset;
     this.onMenu = onMenu;
     this.onSelectLevel = onSelectLevel;
+    this.onPointerDown = onPointerDown;
+    this.onPointerMove = onPointerMove;
+    this.onPointerUp = onPointerUp;
     this.config = config;
     this.keys = new Set();
     this.pointer = { x: 0, y: 0, isDown: false };
@@ -129,17 +135,25 @@ export class InputManager {
     this.pointer.isDown = true;
     this._updatePointerCoords(event);
     this.activeCanvasValve = getValveHit(this.pointer, this.config);
+    if (!this.activeCanvasValve && this.onPointerDown) {
+      this.onPointerDown(this.pointer);
+    }
   }
 
   _handlePointerMove(event) {
     this._updatePointerCoords(event);
     if (this.pointer.isDown && this.activeCanvasValve) {
       this.activeCanvasValve = getValveHit(this.pointer, this.config);
+    } else if (this.onPointerMove) {
+      this.onPointerMove(this.pointer);
     }
   }
 
   _handlePointerUp() {
     this.pointer.isDown = false;
     this.activeCanvasValve = null;
+    if (this.onPointerUp) {
+      this.onPointerUp(this.pointer);
+    }
   }
 }

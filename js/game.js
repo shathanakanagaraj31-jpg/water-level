@@ -10,7 +10,7 @@ import {
   stepWaterParticles,
   stepWaterSurface,
 } from "./waterSimulation.js";
-import { stepObjectsVisuals } from "./objects.js";
+import { findObjectAtPoint, getHalfExtents, stepPhysics } from "./physics.js";
 
 export class Game {
   constructor(canvas, hudElements = {}, config = GAME_CONFIG, container = canvas.parentElement) {
@@ -24,6 +24,11 @@ export class Game {
     this.ctx = ctx;
     this.viewport = metrics;
     this.state = createInitialState(config, this.selectedLevel);
+    this.draggedObject = null;
+    this.dragOffsetX = 0;
+    this.dragOffsetY = 0;
+    this.lastDragX = 0;
+    this.lastDragY = 0;
     this.input = new InputManager(canvas, {
       config,
       onStart: () => {
@@ -38,6 +43,9 @@ export class Game {
           this.selectLevel(levelId);
         }
       },
+      onPointerDown: (pointer) => this._handleDragStart(pointer),
+      onPointerMove: (pointer) => this._handleDragMove(pointer),
+      onPointerUp: () => this._handleDragEnd(),
     });
 
     this.rafId = null;
@@ -60,7 +68,44 @@ export class Game {
     this._startLoop();
   }
 
+  _handleDragStart(pointer) {
+    if (this.state.phase !== "playing") return;
+    const hit = findObjectAtPoint(this.state.objects, pointer);
+    if (!hit) return;
+
+    this.draggedObject = hit;
+    hit.isDragged = true;
+    hit.vx = 0;
+    hit.vy = 0;
+    this.dragOffsetX = hit.x - pointer.x;
+    this.dragOffsetY = hit.y - pointer.y;
+    this.lastDragX = hit.x;
+    this.lastDragY = hit.y;
+  }
+
+  _handleDragMove(pointer) {
+    if (!this.draggedObject) return;
+    const obj = this.draggedObject;
+    const { halfW, halfH } = getHalfExtents(obj);
+    const { tank } = this.config;
+
+    this.lastDragX = obj.x;
+    this.lastDragY = obj.y;
+
+    obj.x = Math.min(tank.x + tank.width - halfW, Math.max(tank.x + halfW, pointer.x + this.dragOffsetX));
+    obj.y = Math.min(tank.y + tank.height - halfH, Math.max(tank.y + halfH, pointer.y + this.dragOffsetY));
+    obj.vx = Math.max(-420, Math.min(420, (obj.x - this.lastDragX) * 18));
+    obj.vy = Math.max(-420, Math.min(420, (obj.y - this.lastDragY) * 18));
+  }
+
+  _handleDragEnd() {
+    if (!this.draggedObject) return;
+    this.draggedObject.isDragged = false;
+    this.draggedObject = null;
+  }
+
   selectLevel(levelId) {
+    this._handleDragEnd();
     const preset = getLevelPreset(levelId);
     this.selectedLevel = preset.id;
 
@@ -91,6 +136,7 @@ export class Game {
   }
 
   openMenu() {
+    this._handleDragEnd();
     const { worldTime, waveTime } = this.state;
     this.state = createInitialState(this.config, this.selectedLevel);
     this.state.worldTime = worldTime;
@@ -102,6 +148,7 @@ export class Game {
   }
 
   reset() {
+    this._handleDragEnd();
     const wasPlaying = this.state.phase === "playing";
     const { worldTime, waveTime } = this.state;
     this.state = createInitialState(this.config, this.selectedLevel);
@@ -193,8 +240,8 @@ export class Game {
       this.config.tank.y + this.config.tank.height * (1 - this.state.displayWaterLevel);
     stepWaterParticles(this.state.waterParticles, dt, this.config, surfaceY);
 
-    // Sync buoyant sprites (boxes, balls, floating platforms) to the live water surface
-    stepObjectsVisuals(this.state.objects, this.state, this.config);
+    // Run gravity, Archimedes buoyancy, drag, splashes, and collisions on all sprites
+    stepPhysics(this.state.objects, this.state, dt, this.config);
   }
 
   render() {

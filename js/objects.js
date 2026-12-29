@@ -1,10 +1,11 @@
 import { GAME_CONFIG } from "./config.js";
 import { LEVEL_DATA, getLevelPreset } from "./level.js";
 import { sampleWaterSurfaceOffset } from "./waterSimulation.js";
+import { attachPhysicsProperties } from "./physics.js";
 
 /**
- * Creates the starter set of 2D object sprites for a given level.
- * Includes wooden boxes, glossy balls, heavy stones, and floating pontoon platforms.
+ * Creates the starter set of 2D object sprites with real physical properties
+ * (density < 1.0 floats; density > 1.0 sinks).
  */
 export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
   const preset = getLevelPreset(levelId);
@@ -16,14 +17,12 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
   const centerBridge = LEVEL_DATA.platforms.find((p) => p.id === "center-bridge");
 
   const objects = [
-    // Heavy stones anchored solidly on the tank seabed and lower ledges
+    // Heavy stones (density 2.6 > 1.0) — sink straight through water to rest on floor/ledges
     {
       id: "stone-floor-1",
       type: "stone",
-      buoyant: false,
       x: tank.x + 260,
-      y: bottom - 31,
-      baseY: bottom - 31,
+      y: bottom - 23,
       width: 66,
       height: 46,
       rotation: 0,
@@ -32,13 +31,11 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
     {
       id: "stone-floor-2",
       type: "stone",
-      buoyant: false,
       x: tank.x + 690,
-      y: bottom - 28,
-      baseY: bottom - 28,
+      y: bottom - 20,
       width: 58,
       height: 40,
-      rotation: 0.04,
+      rotation: 0,
       mossy: false,
       color: "#78716c",
       lightColor: "#a8a29e",
@@ -47,24 +44,20 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
     {
       id: "stone-ledge",
       type: "stone",
-      buoyant: false,
       x: lowLeft ? lowLeft.x + 76 : tank.x + 120,
-      y: (lowLeft ? lowLeft.y : bottom - 104) - 21,
-      baseY: (lowLeft ? lowLeft.y : bottom - 104) - 21,
+      y: (lowLeft ? lowLeft.y : bottom - 104) - 20,
       width: 54,
       height: 40,
-      rotation: -0.02,
+      rotation: 0,
       mossy: true,
     },
 
-    // Wooden crate resting on a platform + buoyant wooden boxes floating on the wave crest
+    // Wooden crate resting on center bridge — lifts off and floats when water rises above it!
     {
       id: "box-docked",
       type: "wooden_box",
-      buoyant: false,
       x: centerBridge ? centerBridge.x + 72 : tank.x + 440,
       y: (centerBridge ? centerBridge.y : bottom - 180) - 25,
-      baseY: (centerBridge ? centerBridge.y : bottom - 180) - 25,
       width: 50,
       height: 50,
       rotation: 0,
@@ -72,9 +65,6 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
     {
       id: "box-float-1",
       type: "wooden_box",
-      buoyant: true,
-      submergeRatio: 0.36,
-      bobPhase: 0.4,
       x: tank.x + 280,
       y: surfaceY,
       width: 54,
@@ -84,9 +74,6 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
     {
       id: "box-float-2",
       type: "wooden_box",
-      buoyant: true,
-      submergeRatio: 0.32,
-      bobPhase: 2.1,
       x: tank.x + 795,
       y: surfaceY,
       width: 46,
@@ -94,15 +81,12 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
       rotation: 0,
     },
 
-    // Colorful glossy beach/buoy balls riding the live waves
+    // Lightweight glossy beach/buoy balls (density 0.32) — float high on the surface
     {
       id: "ball-coral",
       type: "ball",
-      buoyant: true,
-      submergeRatio: 0.25,
-      bobPhase: 1.2,
       x: tank.x + 408,
-      y: surfaceY,
+      y: surfaceY - 8,
       radius: 21,
       color: "#ff6b6b",
       secondaryColor: "#ffffff",
@@ -112,11 +96,8 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
     {
       id: "ball-gold",
       type: "ball",
-      buoyant: true,
-      submergeRatio: 0.22,
-      bobPhase: 3.4,
       x: tank.x + 688,
-      y: surfaceY,
+      y: surfaceY - 8,
       radius: 19,
       color: "#a855f7",
       secondaryColor: "#fef9c3",
@@ -124,15 +105,12 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
       rotation: 0,
     },
 
-    // Floating pontoon platforms rising and falling dynamically with water level
+    // Buoyant pontoon floating platforms (density 0.44) — track water height smoothly
     {
       id: "float-raft-left",
       type: "floating_platform",
-      buoyant: true,
-      submergeRatio: 0.38,
-      bobPhase: 0.9,
       x: tank.x + 545,
-      y: surfaceY,
+      y: surfaceY - 4,
       width: 162,
       height: 30,
       floatColor: "#ff6b4a",
@@ -142,11 +120,8 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
     {
       id: "float-raft-right",
       type: "floating_platform",
-      buoyant: true,
-      submergeRatio: 0.38,
-      bobPhase: 2.6,
       x: lowRight ? lowRight.x + lowRight.width * 0.45 : tank.x + 890,
-      y: surfaceY,
+      y: surfaceY - 4,
       width: 138,
       height: 28,
       floatColor: "#14b8a6",
@@ -167,11 +142,16 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
     objects.find((o) => o.id === "box-float-2").x = tank.x + 845;
   }
 
+  for (const obj of objects) {
+    attachPhysicsProperties(obj);
+    obj.wasSubmerged = obj.y >= surfaceY;
+  }
+
   return objects;
 }
 
 /**
- * Updates visual bobbing, surface tracking, and gentle wave-slope tilt for all buoyant sprites.
+ * Lightweight visual-only sync retained for tests and preview rendering.
  */
 export function stepObjectsVisuals(objects, state, config = GAME_CONFIG) {
   if (!Array.isArray(objects)) return;
@@ -185,34 +165,14 @@ export function stepObjectsVisuals(objects, state, config = GAME_CONFIG) {
 
   for (const obj of objects) {
     const halfH = obj.radius || obj.height / 2;
-
-    if (!obj.buoyant) {
-      if (Number.isFinite(obj.baseY)) {
-        obj.y = obj.baseY;
-      }
-      continue;
-    }
+    if (!obj.buoyant) continue;
 
     const normX = Math.min(1, Math.max(0, (obj.x - tank.x) / tank.width));
-    const sampleOffset = (xNorm) =>
-      state.waterSurface
-        ? sampleWaterSurfaceOffset(state.waterSurface, xNorm, state.waveTime, waveBoost)
-        : 0;
-
-    const localOffset = sampleOffset(normX);
-    const leftOffset = sampleOffset(Math.max(0, normX - 0.03));
-    const rightOffset = sampleOffset(Math.min(1, normX + 0.03));
-    const gentleBob = Math.sin(state.worldTime * 2.1 + (obj.bobPhase || 0)) * 1.8;
-
-    const submergeShift = halfH * (1 - (obj.submergeRatio ?? 0.3) * 2);
-    const targetY = baseSurfaceY + localOffset - submergeShift + gentleBob;
-
-    // Prevent buoyant objects from sinking through the tank floor when drained to 0%
-    obj.y = Math.min(bottom - halfH - 8, Math.max(tank.y + halfH, targetY));
-
-    // Gentle tilt matching local wave slope
-    const slope = (rightOffset - leftOffset) / (tank.width * 0.06);
-    const maxTilt = obj.type === "floating_platform" ? 0.09 : 0.16;
-    obj.rotation = Math.max(-maxTilt, Math.min(maxTilt, slope * 0.65));
+    const localOffset = state.waterSurface
+      ? sampleWaterSurfaceOffset(state.waterSurface, normX, state.waveTime, waveBoost)
+      : 0;
+    const submergeDepth = halfH * (1 - (obj.density ?? 0.5) * 1.4);
+    const targetY = baseSurfaceY + localOffset - submergeDepth;
+    obj.y = Math.min(bottom - halfH, Math.max(tank.y + halfH, targetY));
   }
 }

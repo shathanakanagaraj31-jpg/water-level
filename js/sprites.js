@@ -381,5 +381,29 @@ export function drawSprite(ctx, obj, surfaceY = Infinity) {
     ctx.fill();
   }
 
+  // Highlight ring and density pill while dragging an object to inspect float/sink behavior
+  if (obj.isDragged) {
+    const rx = (obj.radius || obj.width / 2) + 4;
+    const ry = (obj.radius || obj.height / 2) + 4;
+    ctx.strokeStyle = obj.buoyant ? "#4ade80" : "#fb923c";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 4]);
+    drawRoundedRectPath(ctx, -rx, -ry, rx * 2, ry * 2, obj.type === "ball" ? rx : 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.rotate(-(obj.rotation || 0));
+    const label = `${obj.buoyant ? "FLOATS" : "SINKS"} · ${(obj.density ?? 1).toFixed(2)}`;
+    ctx.font = '700 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const pillW = ctx.measureText(label).width + 14;
+    ctx.fillStyle = "rgba(6, 24, 41, 0.88)";
+    drawRoundedRectPath(ctx, -pillW / 2, -ry - 24, pillW, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = obj.buoyant ? "#86efac" : "#fdba74";
+    ctx.fillText(label, 0, -ry - 15);
+  }
+
   ctx.restore();
 }
