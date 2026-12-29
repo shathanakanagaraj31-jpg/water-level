@@ -1,8 +1,8 @@
 {
   "name": "water-level",
-  "version": "0.10.0",
+  "version": "0.12.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 10: collision detection between objects, platforms, and tank boundaries).",
+  "description": "Water Level — HTML5 Canvas game (Phase 11 & 12: HUD system and beginner Level 1).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",

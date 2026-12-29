@@ -16,6 +16,58 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
   const lowRight = LEVEL_DATA.platforms.find((p) => p.id === "low-right");
   const centerBridge = LEVEL_DATA.platforms.find((p) => p.id === "center-bridge");
 
+  // Level 1 ("Coral Bay"): easy beginner layout with fewer, clear objects
+  if (preset.id === 1) {
+    const beginnerObjects = [
+      {
+        id: "stone-floor-1",
+        type: "stone",
+        x: tank.x + 260,
+        y: bottom - 23,
+        width: 66,
+        height: 46,
+        rotation: 0,
+        mossy: true,
+      },
+      {
+        id: "box-float-1",
+        type: "wooden_box",
+        x: tank.x + 410,
+        y: surfaceY,
+        width: 54,
+        height: 54,
+        rotation: 0,
+      },
+      {
+        id: "ball-coral",
+        type: "ball",
+        x: tank.x + 560,
+        y: surfaceY - 8,
+        radius: 22,
+        color: "#ff6b6b",
+        secondaryColor: "#ffffff",
+        accentColor: "#38bdf8",
+        rotation: 0,
+      },
+      {
+        id: "float-raft-left",
+        type: "floating_platform",
+        x: tank.x + 760,
+        y: surfaceY - 4,
+        width: 170,
+        height: 30,
+        floatColor: "#14b8a6",
+        floatStripe: "#f0fdfa",
+        rotation: 0,
+      },
+    ];
+    for (const obj of beginnerObjects) {
+      attachPhysicsProperties(obj);
+      obj.wasSubmerged = obj.y >= surfaceY;
+    }
+    return beginnerObjects;
+  }
+
   const objects = [
     // Heavy stones (density 2.6 > 1.0) — sink straight through water to rest on floor/ledges
     {

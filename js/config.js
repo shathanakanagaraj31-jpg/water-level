@@ -14,8 +14,8 @@ export const GAME_CONFIG = Object.freeze({
     floorThickness: 40,
     borderRadius: 18,
   }),
-  initialWaterLevel: 0.42,
-  targetWaterLevel: 0.72,
+  initialWaterLevel: 0.4,
+  targetWaterLevel: 0.7,
   water: Object.freeze({
     minLevel: 0,
     maxLevel: 1,

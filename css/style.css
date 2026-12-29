@@ -117,6 +117,35 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.stat-sub {
+  font-size: 0.62rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+#hud-water[data-matched="true"],
+#hud-status[data-status="matched"],
+#hud-status[data-status="won"] {
+  color: #4ade80;
+}
+
+#hud-status[data-status="filling"] {
+  color: #38bdf8;
+}
+
+#hud-status[data-status="draining"] {
+  color: #fb923c;
+}
+
+#hud-status[data-status="lost"],
+#hud-moves[data-tone="critical"] {
+  color: #f87171;
+}
+
+#hud-moves[data-tone="low"] {
+  color: #fbbf24;
+}
+
 /* Takes all remaining vertical space; JS sizes canvas inside it preserving 16:9 */
 .canvas-stage {
   position: relative;

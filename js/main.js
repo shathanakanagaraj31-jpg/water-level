@@ -94,9 +94,12 @@ function bootstrap() {
 
   const hud = {
     level: document.getElementById("hud-level"),
+    levelSub: document.getElementById("hud-level-sub"),
     water: document.getElementById("hud-water"),
-    target: document.getElementById("hud-target"),
-    flow: document.getElementById("hud-flow"),
+    waterSub: document.getElementById("hud-water-sub"),
+    score: document.getElementById("hud-score"),
+    moves: document.getElementById("hud-moves"),
+    movesSub: document.getElementById("hud-moves-sub"),
     status: document.getElementById("hud-status"),
     canvasInfo: document.getElementById("hud-canvas-info"),
     menuOverlay: document.getElementById("start-menu"),
