@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from "./config.js";
 import { LEVEL_DATA } from "./level.js";
 import { sampleWaterSurfaceOffset } from "./waterSimulation.js";
+import { drawSprite } from "./sprites.js";
 
 function drawRoundedRectPath(ctx, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2);
@@ -916,10 +917,33 @@ export function drawTankEnvironment(ctx, state, config = GAME_CONFIG) {
   drawSeaweed(ctx, state.worldTime);
   drawCorals(ctx, state.worldTime);
 
-  // Animated water body + sunbeams + ambient fish + bubbles
+  const { tank } = config;
+  const visualLevel = Number.isFinite(state.displayWaterLevel)
+    ? state.displayWaterLevel
+    : state.waterLevel;
+  const surfaceY = tank.y + tank.height * (1 - visualLevel);
+  const objects = Array.isArray(state.objects) ? state.objects : [];
+
+  // Solid ledges sit behind translucent water so flooding visibly covers them
+  drawPlatforms(ctx, state, config);
+
+  // Grounded heavy stones & docked crates sit cleanly on top of seabed and ledges
+  for (const obj of objects) {
+    if (!obj.buoyant) {
+      drawSprite(ctx, obj, surfaceY);
+    }
+  }
+
+  // Animated water body + sunbeams + caustics + ambient fish + bubbles
   drawWaterBody(ctx, state, config);
 
-  // Crisp solid platforms and enclosing tank walls on top
-  drawPlatforms(ctx, state, config);
+  // Buoyant boxes, balls, and floating pontoon rafts ride visibly on the wave surface
+  for (const obj of objects) {
+    if (obj.buoyant) {
+      drawSprite(ctx, obj, surfaceY);
+    }
+  }
+
+  // Enclosing tank walls, inlet/drain hardware, and glass reflections on top
   drawTankWalls(ctx, config, state);
 }

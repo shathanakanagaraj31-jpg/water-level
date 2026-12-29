@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from "./config.js";
 import { getLevelPreset } from "./level.js";
 import { createWaterSurface } from "./waterSimulation.js";
+import { createLevelObjects } from "./objects.js";
 
 /**
  * Clamps a numeric value between min and max.
@@ -39,6 +40,7 @@ export function createInitialState(config = GAME_CONFIG, levelId = 1) {
     waterStatus: Math.abs(diff) <= tolerance + 1e-9 ? "matched" : diff < 0 ? "below" : "above",
     waterSurface: createWaterSurface(columns),
     waterParticles: [],
+    objects: createLevelObjects(preset ? preset.id : 1, config),
     waveTime: 0,
     worldTime: 0,
     elapsedTime: 0,

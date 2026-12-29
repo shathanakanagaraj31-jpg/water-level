@@ -10,6 +10,7 @@ import {
   stepWaterParticles,
   stepWaterSurface,
 } from "./waterSimulation.js";
+import { stepObjectsVisuals } from "./objects.js";
 
 export class Game {
   constructor(canvas, hudElements = {}, config = GAME_CONFIG, container = canvas.parentElement) {
@@ -191,6 +192,9 @@ export class Game {
     const surfaceY =
       this.config.tank.y + this.config.tank.height * (1 - this.state.displayWaterLevel);
     stepWaterParticles(this.state.waterParticles, dt, this.config, surfaceY);
+
+    // Sync buoyant sprites (boxes, balls, floating platforms) to the live water surface
+    stepObjectsVisuals(this.state.objects, this.state, this.config);
   }
 
   render() {
