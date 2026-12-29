@@ -78,6 +78,7 @@ export class Game {
     const waveSpeed =
       this.state.phase === "playing" ? this.config.wave.speed : this.config.wave.speed * 0.45;
     this.state.waveTime += dt * waveSpeed;
+    this.state.worldTime += dt;
 
     if (this.state.phase === "playing") {
       this.state.elapsedTime += dt;

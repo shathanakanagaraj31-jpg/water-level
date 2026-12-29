@@ -1,13 +1,13 @@
 {
   "name": "water-level",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 2: responsive single-screen 2D canvas setup).",
+  "description": "Water Level — HTML5 Canvas game (Phase 3: colorful water tank background, walls, platforms, and underwater decorations).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",
     "test": "node --test",
-    "check": "node --check scripts/dev-server.js && node --check js/config.js && node --check js/viewport.js && node --check js/state.js && node --check js/input.js && node --check js/renderer.js && node --check js/game.js && node --check js/main.js"
+    "check": "node --check scripts/dev-server.js && node --check js/config.js && node --check js/viewport.js && node --check js/level.js && node --check js/background.js && node --check js/state.js && node --check js/input.js && node --check js/renderer.js && node --check js/game.js && node --check js/main.js"
   },
   "engines": {
     "node": ">=20.0.0"

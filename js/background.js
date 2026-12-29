@@ -1,0 +1,620 @@
+import { GAME_CONFIG } from "./config.js";
+import { LEVEL_DATA } from "./level.js";
+
+function drawRoundedRectPath(ctx, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
+
+function getWaveY(xOffset, waterSurfaceY, wave, waveTime) {
+  return (
+    waterSurfaceY +
+    Math.sin(xOffset * wave.frequency + waveTime) * wave.amplitude +
+    Math.cos(xOffset * wave.frequency * 0.55 - waveTime * 0.7) * (wave.amplitude * 0.42)
+  );
+}
+
+/**
+ * Layer 1: Exterior sunlit aquarium room backdrop.
+ */
+function drawRoomBackdrop(ctx, config) {
+  const { width, height, colors } = config;
+  const bg = ctx.createLinearGradient(0, 0, 0, height);
+  bg.addColorStop(0, colors.roomTop);
+  bg.addColorStop(0.55, colors.roomMid);
+  bg.addColorStop(1, colors.roomBottom);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle decorative wall stripes for depth
+  ctx.fillStyle = "rgba(186, 230, 253, 0.035)";
+  for (let x = 0; x < width; x += 64) {
+    ctx.fillRect(x, 0, 30, height);
+  }
+
+  // Soft overhead skylight halo
+  const halo = ctx.createRadialGradient(width / 2, 0, 40, width / 2, 0, width * 0.62);
+  halo.addColorStop(0, "rgba(125, 211, 252, 0.28)");
+  halo.addColorStop(1, "rgba(125, 211, 252, 0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, width, height * 0.65);
+
+  // Floor shelf line under the tank
+  const floorY = config.tank.y + config.tank.height + config.tank.floorThickness;
+  ctx.fillStyle = "rgba(4, 18, 30, 0.55)";
+  ctx.fillRect(0, floorY, width, height - floorY);
+}
+
+/**
+ * Layer 2: Tank interior sky/air backdrop, distant rock silhouettes, and sunbeams.
+ */
+function drawTankBackdrop(ctx, config) {
+  const { tank, colors } = config;
+  const airGrad = ctx.createLinearGradient(0, tank.y, 0, tank.y + tank.height);
+  airGrad.addColorStop(0, colors.tankAirTop);
+  airGrad.addColorStop(0.45, colors.tankAirBottom);
+  airGrad.addColorStop(1, "#2ca7d9");
+  ctx.fillStyle = airGrad;
+  ctx.fillRect(tank.x, tank.y, tank.width, tank.height);
+
+  // Soft drifting clouds near top of tank
+  ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+  const drawCloud = (cx, cy, s) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20 * s, 0, Math.PI * 2);
+    ctx.arc(cx + 22 * s, cy - 8 * s, 24 * s, 0, Math.PI * 2);
+    ctx.arc(cx + 46 * s, cy, 18 * s, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  drawCloud(tank.x + 160, tank.y + 72, 0.9);
+  drawCloud(tank.x + 760, tank.y + 56, 1.05);
+
+  // Distant underwater rock/reef silhouettes for parallax depth
+  const bottom = tank.y + tank.height;
+  ctx.fillStyle = "rgba(18, 92, 130, 0.34)";
+  ctx.beginPath();
+  ctx.moveTo(tank.x, bottom);
+  ctx.lineTo(tank.x, bottom - 150);
+  ctx.quadraticCurveTo(tank.x + 140, bottom - 230, tank.x + 280, bottom - 140);
+  ctx.quadraticCurveTo(tank.x + 420, bottom - 260, tank.x + 560, bottom - 165);
+  ctx.quadraticCurveTo(tank.x + 740, bottom - 250, tank.x + 880, bottom - 150);
+  ctx.quadraticCurveTo(tank.x + 980, bottom - 210, tank.x + tank.width, bottom - 135);
+  ctx.lineTo(tank.x + tank.width, bottom);
+  ctx.closePath();
+  ctx.fill();
+
+  // Horizontal gauge marks (25%, 50%, 75%)
+  ctx.strokeStyle = colors.gridLine;
+  ctx.lineWidth = 1.25;
+  ctx.font = '600 13px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+
+  for (const mark of [0.25, 0.5, 0.75]) {
+    const y = tank.y + tank.height * (1 - mark);
+    ctx.beginPath();
+    ctx.moveTo(tank.x, y);
+    ctx.lineTo(tank.x + tank.width, y);
+    ctx.stroke();
+    ctx.fillText(`${Math.round(mark * 100)}%`, tank.x + 14, y - 12);
+  }
+}
+
+/**
+ * Layer 3: Animated translucent water body with back wave, sunbeams, and front crest.
+ */
+function drawWaterBody(ctx, state, config) {
+  const { tank, colors, wave } = config;
+  const bottom = tank.y + tank.height;
+  const surfaceY = tank.y + tank.height * (1 - state.waterLevel);
+
+  // Back wave layer for depth
+  ctx.beginPath();
+  ctx.moveTo(tank.x, bottom);
+  for (let x = 0; x <= tank.width; x += 10) {
+    const wy = getWaveY(x + 90, surfaceY - 5, wave, -state.waveTime * 0.75);
+    ctx.lineTo(tank.x + x, wy);
+  }
+  ctx.lineTo(tank.x + tank.width, bottom);
+  ctx.closePath();
+  ctx.fillStyle = colors.waterBack;
+  ctx.fill();
+
+  // Main water gradient body
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(tank.x, bottom);
+  for (let x = 0; x <= tank.width; x += 8) {
+    ctx.lineTo(tank.x + x, getWaveY(x, surfaceY, wave, state.waveTime));
+  }
+  ctx.lineTo(tank.x + tank.width, bottom);
+  ctx.closePath();
+
+  const waterGrad = ctx.createLinearGradient(0, surfaceY, 0, bottom);
+  waterGrad.addColorStop(0, colors.waterTop);
+  waterGrad.addColorStop(0.32, colors.waterMid);
+  waterGrad.addColorStop(1, colors.waterDeep);
+  ctx.fillStyle = waterGrad;
+  ctx.fill();
+
+  // Clip sunbeams, fish, and bubbles inside the water body
+  ctx.clip();
+
+  // Diagonal shimmering light rays from the water surface
+  for (let i = 0; i < 5; i++) {
+    const base = tank.x + 110 + i * 210 + Math.sin(state.worldTime * 0.5 + i) * 18;
+    const beamGrad = ctx.createLinearGradient(base, surfaceY, base + 90, bottom);
+    beamGrad.addColorStop(0, "rgba(255, 255, 255, 0.2)");
+    beamGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(base - 24, surfaceY - 12);
+    ctx.lineTo(base + 34, surfaceY - 12);
+    ctx.lineTo(base + 150, bottom);
+    ctx.lineTo(base + 48, bottom);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Ambient schooling fish swimming inside water
+  drawAmbientFish(ctx, state, tank, surfaceY, bottom);
+
+  // Rising animated bubbles
+  drawBubbles(ctx, state, tank, surfaceY, bottom);
+
+  ctx.restore();
+
+  // Shimmering water crest line
+  ctx.beginPath();
+  for (let x = 0; x <= tank.width; x += 8) {
+    const px = tank.x + x;
+    const py = getWaveY(x, surfaceY, wave, state.waveTime);
+    if (x === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = colors.waterHighlight;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  // Target level marker
+  const targetY = tank.y + tank.height * (1 - state.targetWaterLevel);
+  ctx.save();
+  ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = colors.targetLine;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(tank.x, targetY);
+  ctx.lineTo(tank.x + tank.width, targetY);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = "#b45309";
+  ctx.fillRect(tank.x + tank.width - 122, targetY - 26, 110, 20);
+  ctx.fillStyle = "#fef08a";
+  ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(`TARGET ${Math.round(state.targetWaterLevel * 100)}%`, tank.x + tank.width - 67, targetY - 16);
+}
+
+/**
+ * Layer 4: Sandy seabed dunes, pebbles, shells, and starfish.
+ */
+function drawSeabed(ctx, config) {
+  const { tank, colors } = config;
+  const bottom = tank.y + tank.height;
+
+  // Back sand dune
+  ctx.fillStyle = colors.sandMid;
+  ctx.beginPath();
+  ctx.moveTo(tank.x, bottom);
+  ctx.lineTo(tank.x, bottom - 22);
+  ctx.quadraticCurveTo(tank.x + 260, bottom - 46, tank.x + 520, bottom - 22);
+  ctx.quadraticCurveTo(tank.x + 790, bottom - 48, tank.x + tank.width, bottom - 20);
+  ctx.lineTo(tank.x + tank.width, bottom);
+  ctx.closePath();
+  ctx.fill();
+
+  // Front sunlit sand dune
+  const sandGrad = ctx.createLinearGradient(0, bottom - 26, 0, bottom);
+  sandGrad.addColorStop(0, colors.sandTop);
+  sandGrad.addColorStop(1, colors.sandDark);
+  ctx.fillStyle = sandGrad;
+  ctx.beginPath();
+  ctx.moveTo(tank.x, bottom);
+  ctx.lineTo(tank.x, bottom - 14);
+  ctx.quadraticCurveTo(tank.x + 190, bottom - 30, tank.x + 410, bottom - 14);
+  ctx.quadraticCurveTo(tank.x + 700, bottom - 28, tank.x + tank.width, bottom - 12);
+  ctx.lineTo(tank.x + tank.width, bottom);
+  ctx.closePath();
+  ctx.fill();
+
+  // Smooth river pebbles
+  for (const p of LEVEL_DATA.decorations.pebbles) {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(p.x - p.rx * 0.25, p.y - p.ry * 0.25, p.rx * 0.45, p.ry * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Decorative seashells
+  for (const s of LEVEL_DATA.decorations.shells) {
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(180, 83, 9, 0.35)";
+    ctx.lineWidth = 1.2;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + i * (s.size * 0.35), s.y - s.size * 0.85);
+      ctx.stroke();
+    }
+  }
+
+  // Starfish
+  for (const sf of LEVEL_DATA.decorations.starfish) {
+    ctx.save();
+    ctx.translate(sf.x, sf.y);
+    ctx.rotate(sf.rotation);
+    ctx.fillStyle = sf.color;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? sf.radius : sf.radius * 0.45;
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/**
+ * Draws swaying kelp / seaweed clusters.
+ */
+function drawSeaweed(ctx, worldTime) {
+  for (const cluster of LEVEL_DATA.decorations.seaweed) {
+    for (let b = 0; b < cluster.blades; b++) {
+      const offsetX = (b - (cluster.blades - 1) / 2) * 14;
+      const h = cluster.height * (0.78 + (b % 2) * 0.22);
+      const sway = Math.sin(worldTime * 1.9 + cluster.phase + b * 0.9) * 14;
+      const baseX = cluster.x + offsetX;
+      const baseY = cluster.baseY;
+
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY);
+      ctx.bezierCurveTo(
+        baseX + sway * 0.4 - 10,
+        baseY - h * 0.35,
+        baseX + sway * 0.9 + 12,
+        baseY - h * 0.72,
+        baseX + sway,
+        baseY - h
+      );
+      ctx.strokeStyle = b % 2 === 0 ? cluster.color : cluster.highlight;
+      ctx.lineWidth = 8 - b;
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+  }
+}
+
+/**
+ * Draws colorful branching coral, brain coral, and swaying sea anemones.
+ */
+function drawCorals(ctx, worldTime) {
+  for (const c of LEVEL_DATA.decorations.corals) {
+    ctx.save();
+    ctx.translate(c.x, c.baseY);
+    ctx.scale(c.scale, c.scale);
+
+    if (c.type === "branch") {
+      ctx.strokeStyle = c.color;
+      ctx.lineCap = "round";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -34);
+      ctx.moveTo(0, -18);
+      ctx.lineTo(-18, -42);
+      ctx.moveTo(0, -24);
+      ctx.lineTo(20, -46);
+      ctx.moveTo(-10, -32);
+      ctx.lineTo(-22, -52);
+      ctx.moveTo(11, -36);
+      ctx.lineTo(24, -56);
+      ctx.stroke();
+
+      ctx.strokeStyle = c.highlight;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-2, -6);
+      ctx.lineTo(-2, -32);
+      ctx.moveTo(8, -32);
+      ctx.lineTo(18, -45);
+      ctx.stroke();
+    } else if (c.type === "brain") {
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.arc(-12, -10, 16, Math.PI, 0);
+      ctx.arc(8, -12, 18, Math.PI, 0);
+      ctx.arc(24, -8, 13, Math.PI, 0);
+      ctx.lineTo(37, 0);
+      ctx.lineTo(-28, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = c.highlight;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-8, -12, 8, Math.PI * 1.1, Math.PI * 1.85);
+      ctx.moveTo(2, -15);
+      ctx.arc(10, -14, 9, Math.PI * 1.15, Math.PI * 1.9);
+      ctx.stroke();
+    } else if (c.type === "anemone") {
+      for (let i = -3; i <= 3; i++) {
+        const sway = Math.sin(worldTime * 2.4 + c.x * 0.03 + i) * 5;
+        ctx.strokeStyle = i % 2 === 0 ? c.color : c.highlight;
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(i * 5, 0);
+        ctx.quadraticCurveTo(i * 7 + sway * 0.5, -18, i * 9 + sway, -34 + Math.abs(i) * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 22, 7, 0, Math.PI, 0);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+function drawAmbientFish(ctx, state, tank, surfaceY, bottom) {
+  const usableTop = Math.min(bottom - 35, surfaceY + 26);
+  const usableHeight = Math.max(40, bottom - 48 - usableTop);
+
+  for (const fish of LEVEL_DATA.decorations.fish) {
+    const span = tank.width + 120;
+    const travel = ((fish.baseX - tank.x + state.worldTime * fish.speed * fish.direction) % span + span) % span;
+    const x = tank.x - 60 + travel;
+    const y = usableTop + usableHeight * fish.yOffset + Math.sin(state.worldTime * 2.2 + fish.phase) * 7;
+
+    if (y < surfaceY + 12) continue;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(fish.direction, 1);
+
+    const tailWag = Math.sin(state.worldTime * 9 + fish.phase) * 3;
+    ctx.fillStyle = fish.finColor;
+    ctx.beginPath();
+    ctx.moveTo(-fish.size * 0.8, 0);
+    ctx.lineTo(-fish.size * 1.55, -fish.size * 0.55 + tailWag);
+    ctx.lineTo(-fish.size * 1.55, fish.size * 0.55 + tailWag);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = fish.color;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, fish.size, fish.size * 0.58, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute eye
+    ctx.fillStyle = "#082038";
+    ctx.beginPath();
+    ctx.arc(fish.size * 0.45, -fish.size * 0.12, Math.max(1.8, fish.size * 0.15), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(fish.size * 0.48, -fish.size * 0.16, Math.max(0.8, fish.size * 0.06), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+function drawBubbles(ctx, state, tank, surfaceY, bottom) {
+  const columnHeight = Math.max(30, bottom - surfaceY);
+
+  for (const b of LEVEL_DATA.decorations.bubbles) {
+    const progress = ((state.worldTime * b.speed) / columnHeight + b.offset) % 1;
+    const y = bottom - 10 - progress * (columnHeight - 6);
+    if (y < surfaceY + b.radius) continue;
+    const x = b.x + Math.sin(state.worldTime * 2.1 + b.offset * 12) * b.drift;
+
+    ctx.beginPath();
+    ctx.arc(x, y, b.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(224, 247, 255, 0.24)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.68)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Tiny bubble shine dot
+    ctx.beginPath();
+    ctx.arc(x - b.radius * 0.32, y - b.radius * 0.32, Math.max(1.2, b.radius * 0.28), 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.fill();
+  }
+}
+
+/**
+ * Layer 5: Colorful beveled solid platforms inside the tank.
+ */
+function drawPlatforms(ctx) {
+  for (const p of LEVEL_DATA.platforms) {
+    // Soft drop shadow beneath each platform
+    ctx.fillStyle = "rgba(3, 22, 38, 0.28)";
+    drawRoundedRectPath(ctx, p.x + 3, p.y + 6, p.width, p.height, 9);
+    ctx.fill();
+
+    // Main stone/tile body
+    const bodyGrad = ctx.createLinearGradient(0, p.y, 0, p.y + p.height);
+    bodyGrad.addColorStop(0, p.bodyColor);
+    bodyGrad.addColorStop(1, p.bodyDark);
+    ctx.fillStyle = bodyGrad;
+    drawRoundedRectPath(ctx, p.x, p.y, p.width, p.height, 8);
+    ctx.fill();
+
+    // Vertical masonry seams
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.18)";
+    ctx.lineWidth = 1.5;
+    for (let sx = p.x + 48; sx < p.x + p.width - 20; sx += 48) {
+      ctx.beginPath();
+      ctx.moveTo(sx, p.y + 9);
+      ctx.lineTo(sx, p.y + p.height - 2);
+      ctx.stroke();
+    }
+
+    // Bright colorful top cap strip
+    ctx.fillStyle = p.capColor;
+    drawRoundedRectPath(ctx, p.x - 2, p.y - 2, p.width + 4, 11, 6);
+    ctx.fill();
+
+    // Gloss highlight along top edge
+    ctx.fillStyle = p.accentColor;
+    drawRoundedRectPath(ctx, p.x + 8, p.y, p.width - 16, 3.5, 2);
+    ctx.fill();
+
+    // Crisp outline
+    ctx.strokeStyle = "rgba(7, 30, 48, 0.42)";
+    ctx.lineWidth = 1.5;
+    drawRoundedRectPath(ctx, p.x, p.y, p.width, p.height, 8);
+    ctx.stroke();
+  }
+}
+
+/**
+ * Layer 6: Thick tiled tank walls, rim caps, inlet pipe, drain grate, and glass shine.
+ */
+function drawTankWalls(ctx, config) {
+  const { tank, colors } = config;
+
+  // Water inlet pipe on top-left wall
+  const pipeX = tank.x - 62;
+  const pipeY = tank.y + 38;
+  ctx.fillStyle = "#475569";
+  drawRoundedRectPath(ctx, pipeX, pipeY, 78, 22, 5);
+  ctx.fill();
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(pipeX + 4, pipeY + 4, 68, 6);
+  ctx.fillStyle = "#334155";
+  drawRoundedRectPath(ctx, tank.x - 2, pipeY - 4, 18, 30, 4);
+  ctx.fill();
+
+  // Solid side and bottom walls
+  for (const wall of LEVEL_DATA.walls) {
+    const grad = ctx.createLinearGradient(wall.x, wall.y, wall.x + wall.width, wall.y + wall.height);
+    grad.addColorStop(0, colors.wallLight);
+    grad.addColorStop(0.5, colors.wallBase);
+    grad.addColorStop(1, colors.wallDark);
+    ctx.fillStyle = grad;
+    drawRoundedRectPath(ctx, wall.x, wall.y, wall.width, wall.height, 6);
+    ctx.fill();
+
+    // Subtle tile lines along walls
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.14)";
+    ctx.lineWidth = 1.5;
+    if (wall.id === "bottom") {
+      for (let tx = wall.x + 64; tx < wall.x + wall.width; tx += 64) {
+        ctx.beginPath();
+        ctx.moveTo(tx, wall.y + 3);
+        ctx.lineTo(tx, wall.y + wall.height - 3);
+        ctx.stroke();
+      }
+    } else {
+      for (let ty = wall.y + 54; ty < wall.y + wall.height; ty += 54) {
+        ctx.beginPath();
+        ctx.moveTo(wall.x + 3, ty);
+        ctx.lineTo(wall.x + wall.width - 3, ty);
+        ctx.stroke();
+      }
+    }
+
+    ctx.strokeStyle = colors.wallTrim;
+    ctx.lineWidth = 2;
+    drawRoundedRectPath(ctx, wall.x, wall.y, wall.width, wall.height, 6);
+    ctx.stroke();
+  }
+
+  // Brass drain grate on right side of tank floor
+  const drainX = tank.x + tank.width - 96;
+  const drainY = tank.y + tank.height + 6;
+  ctx.fillStyle = "#b45309";
+  drawRoundedRectPath(ctx, drainX, drainY, 64, 14, 4);
+  ctx.fill();
+  ctx.fillStyle = "#fbbf24";
+  for (let i = 0; i < 4; i++) {
+    ctx.fillRect(drainX + 8 + i * 14, drainY + 3, 6, 8);
+  }
+
+  // Bright top rim caps on left & right walls
+  ctx.fillStyle = colors.wallTrim;
+  drawRoundedRectPath(ctx, tank.x - tank.wallThickness - 4, tank.y - 14, tank.wallThickness + 10, 12, 5);
+  ctx.fill();
+  drawRoundedRectPath(ctx, tank.x + tank.width - 6, tank.y - 14, tank.wallThickness + 10, 12, 5);
+  ctx.fill();
+
+  // Diagonal glass reflection streaks across the front of the tank
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(tank.x, tank.y, tank.width, tank.height);
+  ctx.clip();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.beginPath();
+  ctx.moveTo(tank.x + 38, tank.y);
+  ctx.lineTo(tank.x + 112, tank.y);
+  ctx.lineTo(tank.x - 40, tank.y + tank.height);
+  ctx.lineTo(tank.x - 114, tank.y + tank.height);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(tank.x + 136, tank.y);
+  ctx.lineTo(tank.x + 162, tank.y);
+  ctx.lineTo(tank.x + 10, tank.y + tank.height);
+  ctx.lineTo(tank.x - 16, tank.y + tank.height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draws the complete colorful Water Tank environment (backdrop, water, decor, platforms, walls).
+ */
+export function drawTankEnvironment(ctx, state, config = GAME_CONFIG) {
+  drawRoomBackdrop(ctx, config);
+  drawTankBackdrop(ctx, config);
+
+  // Decorative plants/corals behind water surface look rich through translucent water
+  drawSeabed(ctx, config);
+  drawSeaweed(ctx, state.worldTime);
+  drawCorals(ctx, state.worldTime);
+
+  // Animated water body + sunbeams + ambient fish + bubbles
+  drawWaterBody(ctx, state, config);
+
+  // Crisp solid platforms and enclosing tank walls on top
+  drawPlatforms(ctx);
+  drawTankWalls(ctx, config);
+}

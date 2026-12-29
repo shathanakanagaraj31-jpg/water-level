@@ -18,6 +18,7 @@ export function createInitialState(config = GAME_CONFIG) {
     waterLevel: clamp(config.initialWaterLevel, 0, 1),
     targetWaterLevel: clamp(config.targetWaterLevel, 0, 1),
     waveTime: 0,
+    worldTime: 0,
     elapsedTime: 0,
   };
 }
