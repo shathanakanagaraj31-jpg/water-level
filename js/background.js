@@ -12,11 +12,12 @@ function drawRoundedRectPath(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 
-function getWaveY(xOffset, waterSurfaceY, wave, waveTime) {
+function getWaveY(xOffset, waterSurfaceY, wave, waveTime, amplitudeBoost = 0) {
+  const amp = wave.amplitude + amplitudeBoost;
   return (
     waterSurfaceY +
-    Math.sin(xOffset * wave.frequency + waveTime) * wave.amplitude +
-    Math.cos(xOffset * wave.frequency * 0.55 - waveTime * 0.7) * (wave.amplitude * 0.42)
+    Math.sin(xOffset * wave.frequency + waveTime) * amp +
+    Math.cos(xOffset * wave.frequency * 0.55 - waveTime * 0.7) * (amp * 0.42)
   );
 }
 
@@ -108,100 +109,235 @@ function drawTankBackdrop(ctx, config) {
 }
 
 /**
+ * Draws the pouring stream and surface splash droplets from the inlet pipe.
+ */
+function drawInletStream(ctx, state, config, surfaceY) {
+  const intensity = state.inflowIntensity || 0;
+  if (intensity <= 0.01) return;
+
+  const { tank } = config;
+  const nozzleX = tank.x + 16;
+  const nozzleY = tank.y + 49;
+  const bottom = tank.y + tank.height;
+  const landingX = tank.x + 48;
+  const landingY = Math.min(bottom - 4, Math.max(nozzleY + 8, surfaceY));
+  const streamWidth = 10 + intensity * 12;
+
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, intensity * 0.95);
+
+  // Curved falling water arc from pipe mouth to current water surface
+  const streamGrad = ctx.createLinearGradient(nozzleX, nozzleY, landingX, landingY);
+  streamGrad.addColorStop(0, "rgba(186, 230, 253, 0.95)");
+  streamGrad.addColorStop(0.55, "rgba(56, 189, 248, 0.9)");
+  streamGrad.addColorStop(1, "rgba(14, 165, 233, 0.85)");
+
+  ctx.strokeStyle = streamGrad;
+  ctx.lineWidth = streamWidth;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(nozzleX, nozzleY);
+  ctx.quadraticCurveTo(landingX + 8, nozzleY + 6, landingX, landingY + 6);
+  ctx.stroke();
+
+  // Animated bright streak inside the stream
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.lineWidth = Math.max(2, streamWidth * 0.25);
+  ctx.setLineDash([14, 12]);
+  ctx.lineDashOffset = -state.worldTime * 190;
+  ctx.beginPath();
+  ctx.moveTo(nozzleX, nozzleY);
+  ctx.quadraticCurveTo(landingX + 6, nozzleY + 8, landingX, landingY + 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Splash foam & flying droplets at water surface contact point
+  for (let i = 0; i < 6; i++) {
+    const phase = (state.worldTime * 5 + i * 0.37) % 1;
+    const angle = (i - 2.5) * 0.42;
+    const dx = Math.sin(angle) * (14 + phase * 36);
+    const dy = -Math.sin(phase * Math.PI) * (16 + (i % 2) * 10);
+    ctx.fillStyle = `rgba(224, 247, 255, ${(1 - phase) * 0.9})`;
+    ctx.beginPath();
+    ctx.arc(landingX + dx, landingY + dy, 3 + (1 - phase) * 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Expanding splash ring
+  const ringSpread = 12 + ((state.worldTime * 42) % 28);
+  ctx.strokeStyle = "rgba(224, 247, 255, 0.75)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(landingX, landingY + 1, ringSpread, 5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Draws suction swirl arcs pulling water toward the bottom-right drain grate.
+ */
+function drawDrainEffect(ctx, state, config, surfaceY) {
+  const intensity = state.outflowIntensity || 0;
+  if (intensity <= 0.01) return;
+
+  const { tank } = config;
+  const drainCenterX = tank.x + tank.width - 64;
+  const drainCenterY = tank.y + tank.height - 6;
+
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, intensity * 0.9);
+
+  // Swirling suction streaks pulling into drain grate
+  for (let i = 0; i < 6; i++) {
+    const progress = (state.worldTime * 2.4 + i / 6) % 1;
+    const spreadX = (i - 2.5) * 28 * (1 - progress);
+    const startY = Math.max(surfaceY + 6, drainCenterY - 82 * (1 - progress));
+    const px = drainCenterX + spreadX + Math.sin(state.worldTime * 8 + i) * 6 * (1 - progress);
+    const py = startY;
+
+    ctx.fillStyle = `rgba(254, 215, 170, ${(1 - progress) * 0.85})`;
+    ctx.beginPath();
+    ctx.arc(px, py, 2.5 + (1 - progress) * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Soft downward glow cone above drain
+  const glow = ctx.createRadialGradient(
+    drainCenterX,
+    drainCenterY,
+    4,
+    drainCenterX,
+    drainCenterY,
+    54
+  );
+  glow.addColorStop(0, "rgba(251, 146, 60, 0.55)");
+  glow.addColorStop(1, "rgba(251, 146, 60, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(drainCenterX, drainCenterY, 54, Math.PI, 0);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
  * Layer 3: Animated translucent water body with back wave, sunbeams, and front crest.
  */
 function drawWaterBody(ctx, state, config) {
   const { tank, colors, wave } = config;
   const bottom = tank.y + tank.height;
   const surfaceY = tank.y + tank.height * (1 - state.waterLevel);
+  const ampBoost = (state.waveBoost || 0) * (wave.boostAmplitude || 0);
 
-  // Back wave layer for depth
-  ctx.beginPath();
-  ctx.moveTo(tank.x, bottom);
-  for (let x = 0; x <= tank.width; x += 10) {
-    const wy = getWaveY(x + 90, surfaceY - 5, wave, -state.waveTime * 0.75);
-    ctx.lineTo(tank.x + x, wy);
-  }
-  ctx.lineTo(tank.x + tank.width, bottom);
-  ctx.closePath();
-  ctx.fillStyle = colors.waterBack;
-  ctx.fill();
+  // Inlet water stream drawn behind front crest so it splashes cleanly into the tank
+  drawInletStream(ctx, state, config, surfaceY);
 
-  // Main water gradient body
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(tank.x, bottom);
-  for (let x = 0; x <= tank.width; x += 8) {
-    ctx.lineTo(tank.x + x, getWaveY(x, surfaceY, wave, state.waveTime));
-  }
-  ctx.lineTo(tank.x + tank.width, bottom);
-  ctx.closePath();
-
-  const waterGrad = ctx.createLinearGradient(0, surfaceY, 0, bottom);
-  waterGrad.addColorStop(0, colors.waterTop);
-  waterGrad.addColorStop(0.32, colors.waterMid);
-  waterGrad.addColorStop(1, colors.waterDeep);
-  ctx.fillStyle = waterGrad;
-  ctx.fill();
-
-  // Clip sunbeams, fish, and bubbles inside the water body
-  ctx.clip();
-
-  // Diagonal shimmering light rays from the water surface
-  for (let i = 0; i < 5; i++) {
-    const base = tank.x + 110 + i * 210 + Math.sin(state.worldTime * 0.5 + i) * 18;
-    const beamGrad = ctx.createLinearGradient(base, surfaceY, base + 90, bottom);
-    beamGrad.addColorStop(0, "rgba(255, 255, 255, 0.2)");
-    beamGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-    ctx.fillStyle = beamGrad;
+  if (state.waterLevel > 0.002) {
+    // Back wave layer for depth
     ctx.beginPath();
-    ctx.moveTo(base - 24, surfaceY - 12);
-    ctx.lineTo(base + 34, surfaceY - 12);
-    ctx.lineTo(base + 150, bottom);
-    ctx.lineTo(base + 48, bottom);
+    ctx.moveTo(tank.x, bottom);
+    for (let x = 0; x <= tank.width; x += 10) {
+      const wy = getWaveY(x + 90, surfaceY - 5, wave, -state.waveTime * 0.75, ampBoost);
+      ctx.lineTo(tank.x + x, Math.min(bottom, wy));
+    }
+    ctx.lineTo(tank.x + tank.width, bottom);
     ctx.closePath();
+    ctx.fillStyle = colors.waterBack;
     ctx.fill();
+
+    // Main water gradient body
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(tank.x, bottom);
+    for (let x = 0; x <= tank.width; x += 8) {
+      const wy = getWaveY(x, surfaceY, wave, state.waveTime, ampBoost);
+      ctx.lineTo(tank.x + x, Math.min(bottom, wy));
+    }
+    ctx.lineTo(tank.x + tank.width, bottom);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, surfaceY, 0, bottom);
+    waterGrad.addColorStop(0, colors.waterTop);
+    waterGrad.addColorStop(0.32, colors.waterMid);
+    waterGrad.addColorStop(1, colors.waterDeep);
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Clip sunbeams, fish, drain effect, and bubbles inside the water body
+    ctx.clip();
+
+    // Diagonal shimmering light rays from the water surface
+    for (let i = 0; i < 5; i++) {
+      const base = tank.x + 110 + i * 210 + Math.sin(state.worldTime * 0.5 + i) * 18;
+      const beamGrad = ctx.createLinearGradient(base, surfaceY, base + 90, bottom);
+      beamGrad.addColorStop(0, "rgba(255, 255, 255, 0.2)");
+      beamGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(base - 24, surfaceY - 12);
+      ctx.lineTo(base + 34, surfaceY - 12);
+      ctx.lineTo(base + 150, bottom);
+      ctx.lineTo(base + 48, bottom);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Ambient schooling fish swimming inside water
+    drawAmbientFish(ctx, state, tank, surfaceY, bottom);
+
+    // Rising animated bubbles
+    drawBubbles(ctx, state, tank, surfaceY, bottom);
+
+    // Drain suction swirl near bottom-right grate
+    drawDrainEffect(ctx, state, config, surfaceY);
+
+    ctx.restore();
+
+    // Shimmering water crest line
+    ctx.beginPath();
+    for (let x = 0; x <= tank.width; x += 8) {
+      const px = tank.x + x;
+      const py = Math.min(bottom, getWaveY(x, surfaceY, wave, state.waveTime, ampBoost));
+      if (x === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = colors.waterHighlight;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
   }
 
-  // Ambient schooling fish swimming inside water
-  drawAmbientFish(ctx, state, tank, surfaceY, bottom);
-
-  // Rising animated bubbles
-  drawBubbles(ctx, state, tank, surfaceY, bottom);
-
-  ctx.restore();
-
-  // Shimmering water crest line
-  ctx.beginPath();
-  for (let x = 0; x <= tank.width; x += 8) {
-    const px = tank.x + x;
-    const py = getWaveY(x, surfaceY, wave, state.waveTime);
-    if (x === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.strokeStyle = colors.waterHighlight;
-  ctx.lineWidth = 3.5;
-  ctx.stroke();
-
-  // Target level marker
+  // Target level marker (glows green when matched!)
+  const isMatched = state.waterStatus === "matched";
   const targetY = tank.y + tank.height * (1 - state.targetWaterLevel);
+  const lineColor = isMatched ? colors.targetMatched : colors.targetLine;
+
   ctx.save();
   ctx.setLineDash([10, 8]);
-  ctx.strokeStyle = colors.targetLine;
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = isMatched ? 3.5 : 2.5;
+  if (isMatched) {
+    ctx.shadowColor = lineColor;
+    ctx.shadowBlur = 10;
+  }
   ctx.beginPath();
   ctx.moveTo(tank.x, targetY);
   ctx.lineTo(tank.x + tank.width, targetY);
   ctx.stroke();
   ctx.restore();
 
-  ctx.fillStyle = "#b45309";
-  ctx.fillRect(tank.x + tank.width - 122, targetY - 26, 110, 20);
-  ctx.fillStyle = "#fef08a";
+  const badgeW = isMatched ? 124 : 110;
+  ctx.fillStyle = isMatched ? "#166534" : "#b45309";
+  ctx.fillRect(tank.x + tank.width - badgeW - 12, targetY - 26, badgeW, 20);
+  ctx.fillStyle = isMatched ? "#dcfce7" : "#fef08a";
   ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`TARGET ${Math.round(state.targetWaterLevel * 100)}%`, tank.x + tank.width - 67, targetY - 16);
+  ctx.fillText(
+    isMatched ? "MATCHED ✓" : `TARGET ${Math.round(state.targetWaterLevel * 100)}%`,
+    tank.x + tank.width - badgeW / 2 - 12,
+    targetY - 16
+  );
 }
 
 /**
@@ -507,20 +643,29 @@ function drawPlatforms(ctx) {
 /**
  * Layer 6: Thick tiled tank walls, rim caps, inlet pipe, drain grate, and glass shine.
  */
-function drawTankWalls(ctx, config) {
+function drawTankWalls(ctx, config, state) {
   const { tank, colors } = config;
+  const isFilling = Boolean(state?.isFilling);
+  const isDraining = Boolean(state?.isDraining);
 
   // Water inlet pipe on top-left wall
   const pipeX = tank.x - 62;
   const pipeY = tank.y + 38;
-  ctx.fillStyle = "#475569";
+  ctx.fillStyle = isFilling ? "#166534" : "#475569";
   drawRoundedRectPath(ctx, pipeX, pipeY, 78, 22, 5);
   ctx.fill();
-  ctx.fillStyle = "#94a3b8";
+  ctx.fillStyle = isFilling ? "#4ade80" : "#94a3b8";
   ctx.fillRect(pipeX + 4, pipeY + 4, 68, 6);
-  ctx.fillStyle = "#334155";
+  ctx.fillStyle = isFilling ? "#14532d" : "#334155";
   drawRoundedRectPath(ctx, tank.x - 2, pipeY - 4, 18, 30, 4);
   ctx.fill();
+
+  // Subtle FILL indicator pill above inlet pipe
+  ctx.fillStyle = isFilling ? "#4ade80" : "rgba(205, 238, 255, 0.72)";
+  ctx.font = '700 10px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("FILL", pipeX + 30, pipeY - 11);
 
   // Solid side and bottom walls
   for (const wall of LEVEL_DATA.walls) {
@@ -560,13 +705,17 @@ function drawTankWalls(ctx, config) {
   // Brass drain grate on right side of tank floor
   const drainX = tank.x + tank.width - 96;
   const drainY = tank.y + tank.height + 6;
-  ctx.fillStyle = "#b45309";
+  ctx.fillStyle = isDraining ? "#c2410c" : "#b45309";
   drawRoundedRectPath(ctx, drainX, drainY, 64, 14, 4);
   ctx.fill();
-  ctx.fillStyle = "#fbbf24";
+  ctx.fillStyle = isDraining ? "#fed7aa" : "#fbbf24";
   for (let i = 0; i < 4; i++) {
     ctx.fillRect(drainX + 8 + i * 14, drainY + 3, 6, 8);
   }
+  ctx.fillStyle = isDraining ? "#fb923c" : "rgba(254, 240, 138, 0.8)";
+  ctx.font = '700 10px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.textAlign = "center";
+  ctx.fillText("DRAIN", drainX + 32, drainY + 24);
 
   // Bright top rim caps on left & right walls
   ctx.fillStyle = colors.wallTrim;
@@ -616,5 +765,5 @@ export function drawTankEnvironment(ctx, state, config = GAME_CONFIG) {
 
   // Crisp solid platforms and enclosing tank walls on top
   drawPlatforms(ctx);
-  drawTankWalls(ctx, config);
+  drawTankWalls(ctx, config, state);
 }

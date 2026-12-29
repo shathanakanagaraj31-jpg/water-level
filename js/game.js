@@ -3,6 +3,7 @@ import { LEVEL_PRESETS, getLevelPreset } from "./level.js";
 import { createInitialState } from "./state.js";
 import { InputManager } from "./input.js";
 import { renderGame, setupCanvas } from "./renderer.js";
+import { nudgeWaterLevel, stepWaterSystem } from "./waterSystem.js";
 
 export class Game {
   constructor(canvas, hudElements = {}, config = GAME_CONFIG, container = canvas.parentElement) {
@@ -36,6 +37,8 @@ export class Game {
     this.resizeObserver = null;
     this.dprQuery = null;
     this.lastTimestamp = 0;
+    this._lastHudWater = -1;
+    this._lastHudFlow = "";
 
     this._tick = this._tick.bind(this);
     this._handleResize = this._handleResize.bind(this);
@@ -75,6 +78,8 @@ export class Game {
     this.state = createInitialState(this.config, this.selectedLevel);
     this.state.worldTime = worldTime;
     this.state.waveTime = waveTime;
+    this.input.setVirtualControl("fill", false);
+    this.input.setVirtualControl("drain", false);
     this.syncHud();
     this.render();
   }
@@ -88,6 +93,21 @@ export class Game {
     if (wasPlaying) {
       this.state.phase = "playing";
     }
+    this.syncHud();
+    this.render();
+  }
+
+  setFillActive(active) {
+    this.input.setVirtualControl("fill", active);
+  }
+
+  setDrainActive(active) {
+    this.input.setVirtualControl("drain", active);
+  }
+
+  adjustWaterLevel(delta) {
+    if (this.state.phase !== "playing") return;
+    nudgeWaterLevel(this.state, delta, this.config);
     this.syncHud();
     this.render();
   }
@@ -114,12 +134,23 @@ export class Game {
 
   update(dt) {
     const waveSpeed =
-      this.state.phase === "playing" ? this.config.wave.speed : this.config.wave.speed * 0.45;
+      this.state.phase === "playing"
+        ? this.config.wave.speed * (1 + this.state.waveBoost * 0.9)
+        : this.config.wave.speed * 0.45;
     this.state.waveTime += dt * waveSpeed;
     this.state.worldTime += dt;
 
     if (this.state.phase === "playing") {
       this.state.elapsedTime += dt;
+      const controls = this.input.getWaterControls();
+      stepWaterSystem(this.state, controls, dt, this.config);
+
+      // Update live HUD whenever displayed water percent or flow state changes
+      const displayWater = Math.round(this.state.waterLevel * 100);
+      const flowKey = this._getFlowKey();
+      if (displayWater !== this._lastHudWater || flowKey !== this._lastHudFlow) {
+        this.syncWaterHud();
+      }
     }
   }
 
@@ -127,7 +158,47 @@ export class Game {
     renderGame(this.ctx, this.state, this.config, this.viewport);
   }
 
+  _getFlowKey() {
+    if (this.state.isFilling) return "filling";
+    if (this.state.isDraining) return "draining";
+    if (this.state.waterStatus === "matched") return "matched";
+    return "steady";
+  }
+
+  syncWaterHud() {
+    const displayWater = Math.round(this.state.waterLevel * 100);
+    const displayTarget = Math.round(this.state.targetWaterLevel * 100);
+    const flowKey = this._getFlowKey();
+    const flowLabels = {
+      filling: "Filling ▲",
+      draining: "Draining ▼",
+      matched: "Matched ✓",
+      steady: "Steady",
+    };
+
+    this._lastHudWater = displayWater;
+    this._lastHudFlow = flowKey;
+
+    if (this.hud.water) {
+      this.hud.water.textContent = `${displayWater}%`;
+    }
+    if (this.hud.target) {
+      this.hud.target.textContent = `${displayTarget}%`;
+    }
+    if (this.hud.flow) {
+      this.hud.flow.textContent = flowLabels[flowKey];
+      this.hud.flow.dataset.state = flowKey;
+    }
+    if (this.hud.fillBtn) {
+      this.hud.fillBtn.classList.toggle("is-active", this.state.isFilling);
+    }
+    if (this.hud.drainBtn) {
+      this.hud.drainBtn.classList.toggle("is-active", this.state.isDraining);
+    }
+  }
+
   syncHud() {
+    const isPlaying = this.state.phase === "playing";
     const statusLabels = {
       ready: "Menu",
       playing: "Playing",
@@ -136,12 +207,15 @@ export class Game {
     };
 
     if (this.hud.level) this.hud.level.textContent = String(this.state.level);
-    if (this.hud.water) {
-      this.hud.water.textContent = `${Math.round(this.state.waterLevel * 100)}%`;
-    }
     if (this.hud.score) this.hud.score.textContent = String(this.state.score);
     if (this.hud.status) {
       this.hud.status.textContent = statusLabels[this.state.phase] || this.state.phase;
+    }
+    if (this.hud.fillBtn) {
+      this.hud.fillBtn.disabled = !isPlaying;
+    }
+    if (this.hud.drainBtn) {
+      this.hud.drainBtn.disabled = !isPlaying;
     }
     if (this.hud.canvasInfo && this.viewport) {
       const scalePercent = Math.round(this.viewport.scale * 100);
@@ -163,6 +237,8 @@ export class Game {
         btn.setAttribute("aria-checked", String(isSelected));
       }
     }
+
+    this.syncWaterHud();
   }
 
   _bindViewportObservers() {

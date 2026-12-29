@@ -31,6 +31,22 @@ function buildLevelButtons(gridEl, onSelect) {
   });
 }
 
+function bindHoldButton(button, onChange) {
+  if (!button) return;
+
+  const activate = (event) => {
+    if (button.disabled) return;
+    event.preventDefault();
+    onChange(true);
+  };
+  const deactivate = () => onChange(false);
+
+  button.addEventListener("pointerdown", activate);
+  button.addEventListener("pointerup", deactivate);
+  button.addEventListener("pointerleave", deactivate);
+  button.addEventListener("pointercancel", deactivate);
+}
+
 function bootstrap() {
   const canvas = document.getElementById("game-canvas");
   const stage = document.getElementById("canvas-stage");
@@ -44,19 +60,28 @@ function bootstrap() {
     if (game) game.selectLevel(levelId);
   });
 
+  const fillBtn = document.getElementById("btn-fill");
+  const drainBtn = document.getElementById("btn-drain");
+
   const hud = {
     level: document.getElementById("hud-level"),
     water: document.getElementById("hud-water"),
-    score: document.getElementById("hud-score"),
+    target: document.getElementById("hud-target"),
+    flow: document.getElementById("hud-flow"),
     status: document.getElementById("hud-status"),
     canvasInfo: document.getElementById("hud-canvas-info"),
     menuOverlay: document.getElementById("start-menu"),
     levelSummary: document.getElementById("selected-level-summary"),
     levelButtons,
+    fillBtn,
+    drainBtn,
   };
 
   game = new Game(canvas, hud, undefined, stage || canvas.parentElement);
   game.init();
+
+  bindHoldButton(fillBtn, (active) => game.setFillActive(active));
+  bindHoldButton(drainBtn, (active) => game.setDrainActive(active));
 
   const playBtn = document.getElementById("btn-play");
   const startBtn = document.getElementById("btn-start");

@@ -16,8 +16,18 @@ export const GAME_CONFIG = Object.freeze({
   }),
   initialWaterLevel: 0.42,
   targetWaterLevel: 0.72,
+  water: Object.freeze({
+    minLevel: 0,
+    maxLevel: 1,
+    fillRate: 0.24, // 24% of tank per second
+    drainRate: 0.24, // 24% of tank per second
+    stepAmount: 0.05, // 5% per quick nudge
+    targetTolerance: 0.02, // ±2% counts as matched
+    responseSpeed: 10, // visual ramp speed for stream / drain / waves
+  }),
   wave: Object.freeze({
     amplitude: 8,
+    boostAmplitude: 6,
     frequency: 0.013,
     speed: 2.2,
   }),
@@ -43,6 +53,7 @@ export const GAME_CONFIG = Object.freeze({
     sandMid: "#e2b25d",
     sandDark: "#b58134",
     targetLine: "#fbbf24",
+    targetMatched: "#4ade80",
     textPrimary: "#ffffff",
     textDark: "#0b2c44",
     textMuted: "#cdeeff",

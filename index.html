@@ -10,7 +10,7 @@
     <main class="game-shell">
       <header class="hud" aria-label="Game status">
         <div class="title-group">
-          <span class="phase-tag">Phase 4 · Game Menu</span>
+          <span class="phase-tag">Phase 5 · Water System</span>
           <h1>Water Level</h1>
         </div>
 
@@ -24,8 +24,12 @@
             <strong id="hud-water">42%</strong>
           </div>
           <div class="stat">
-            <span class="stat-label">Score</span>
-            <strong id="hud-score">0</strong>
+            <span class="stat-label">Target</span>
+            <strong id="hud-target">72%</strong>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Flow</span>
+            <strong id="hud-flow">Steady</strong>
           </div>
           <div class="stat">
             <span class="stat-label">Status</span>
@@ -92,8 +96,16 @@
 
       <footer class="controls">
         <div class="meta-info">
+          <div class="water-controls" role="group" aria-label="Water level controls">
+            <button id="btn-fill" type="button" class="btn btn-fill" title="Hold to increase water level (W / ↑)">
+              ▲ Fill
+            </button>
+            <button id="btn-drain" type="button" class="btn btn-drain" title="Hold to decrease water level (S / ↓)">
+              ▼ Drain
+            </button>
+          </div>
           <p class="hint">
-            <kbd>1</kbd>-<kbd>4</kbd> Level · <kbd>Enter</kbd>/<kbd>Space</kbd> Play · <kbd>Esc</kbd> Menu · <kbd>R</kbd> Reset
+            Hold <kbd>W</kbd>/<kbd>↑</kbd> Fill · <kbd>S</kbd>/<kbd>↓</kbd> Drain · <kbd>Esc</kbd> Menu · <kbd>R</kbd> Reset
           </p>
           <span id="hud-canvas-info" class="canvas-badge">1280×720 · 100%</span>
         </div>

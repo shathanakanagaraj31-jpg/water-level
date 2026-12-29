@@ -13,18 +13,27 @@ export function clamp(value, min, max) {
  */
 export function createInitialState(config = GAME_CONFIG, levelId = 1) {
   const preset = getLevelPreset(levelId);
-  const initialWater =
-    preset ? preset.initialWaterLevel : config.initialWaterLevel;
-  const targetWater =
-    preset ? preset.targetWaterLevel : config.targetWaterLevel;
+  const initialWater = preset ? preset.initialWaterLevel : config.initialWaterLevel;
+  const targetWater = preset ? preset.targetWaterLevel : config.targetWaterLevel;
+  const clampedWater = clamp(initialWater, 0, 1);
+  const clampedTarget = clamp(targetWater, 0, 1);
+  const tolerance = config.water ? config.water.targetTolerance : 0.02;
+  const diff = clampedWater - clampedTarget;
 
   return {
     phase: "ready", // "ready" | "playing" | "paused" | "gameover"
     level: preset ? preset.id : 1,
     levelName: preset ? preset.name : "Coral Bay",
     score: 0,
-    waterLevel: clamp(initialWater, 0, 1),
-    targetWaterLevel: clamp(targetWater, 0, 1),
+    waterLevel: clampedWater,
+    targetWaterLevel: clampedTarget,
+    flowRate: 0,
+    isFilling: false,
+    isDraining: false,
+    inflowIntensity: 0,
+    outflowIntensity: 0,
+    waveBoost: 0,
+    waterStatus: Math.abs(diff) <= tolerance ? "matched" : diff < 0 ? "below" : "above",
     waveTime: 0,
     worldTime: 0,
     elapsedTime: 0,

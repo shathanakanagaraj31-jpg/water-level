@@ -1,9 +1,9 @@
 import { GAME_CONFIG } from "./config.js";
 import { screenToLogical } from "./viewport.js";
+import { getValveHit } from "./waterSystem.js";
 
 /**
- * Tracks keyboard and pointer input mapped into logical canvas coordinates.
- * Ready to be wired to player actions in upcoming gameplay phases.
+ * Tracks keyboard, pointer, and on-screen button controls mapped into logical canvas coordinates.
  */
 export class InputManager {
   constructor(targetElement, { onStart, onReset, onMenu, onSelectLevel, config = GAME_CONFIG } = {}) {
@@ -15,33 +15,40 @@ export class InputManager {
     this.config = config;
     this.keys = new Set();
     this.pointer = { x: 0, y: 0, isDown: false };
+    this.activeCanvasValve = null;
+    this.virtualControls = { fill: false, drain: false };
 
     this._handleKeyDown = this._handleKeyDown.bind(this);
     this._handleKeyUp = this._handleKeyUp.bind(this);
     this._handlePointerDown = this._handlePointerDown.bind(this);
     this._handlePointerMove = this._handlePointerMove.bind(this);
     this._handlePointerUp = this._handlePointerUp.bind(this);
+    this._handleBlur = this._handleBlur.bind(this);
   }
 
   attach() {
     window.addEventListener("keydown", this._handleKeyDown);
     window.addEventListener("keyup", this._handleKeyUp);
+    window.addEventListener("blur", this._handleBlur);
 
     if (this.targetElement) {
       this.targetElement.addEventListener("pointerdown", this._handlePointerDown);
       this.targetElement.addEventListener("pointermove", this._handlePointerMove);
       window.addEventListener("pointerup", this._handlePointerUp);
+      window.addEventListener("pointercancel", this._handlePointerUp);
     }
   }
 
   detach() {
     window.removeEventListener("keydown", this._handleKeyDown);
     window.removeEventListener("keyup", this._handleKeyUp);
+    window.removeEventListener("blur", this._handleBlur);
 
     if (this.targetElement) {
       this.targetElement.removeEventListener("pointerdown", this._handlePointerDown);
       this.targetElement.removeEventListener("pointermove", this._handlePointerMove);
       window.removeEventListener("pointerup", this._handlePointerUp);
+      window.removeEventListener("pointercancel", this._handlePointerUp);
     }
   }
 
@@ -49,11 +56,43 @@ export class InputManager {
     return this.keys.has(code);
   }
 
+  setVirtualControl(action, active) {
+    if (action === "fill" || action === "drain") {
+      this.virtualControls[action] = Boolean(active);
+    }
+  }
+
+  getWaterControls() {
+    const fill =
+      this.isKeyDown("ArrowUp") ||
+      this.isKeyDown("KeyW") ||
+      this.virtualControls.fill ||
+      this.activeCanvasValve === "fill";
+    const drain =
+      this.isKeyDown("ArrowDown") ||
+      this.isKeyDown("KeyS") ||
+      this.virtualControls.drain ||
+      this.activeCanvasValve === "drain";
+
+    return { fill, drain };
+  }
+
+  _handleBlur() {
+    this.keys.clear();
+    this.virtualControls.fill = false;
+    this.virtualControls.drain = false;
+    this.activeCanvasValve = null;
+    this.pointer.isDown = false;
+  }
+
   _handleKeyDown(event) {
     this.keys.add(event.code);
 
+    if (event.code === "ArrowUp" || event.code === "ArrowDown") {
+      event.preventDefault();
+    }
+
     if (event.code === "Space" || event.code === "Enter") {
-      // Avoid hijacking Enter/Space when a focused button handles its own click
       const isButtonFocused = document.activeElement && document.activeElement.tagName === "BUTTON";
       if (isButtonFocused && event.code === "Enter") return;
 
@@ -89,13 +128,18 @@ export class InputManager {
   _handlePointerDown(event) {
     this.pointer.isDown = true;
     this._updatePointerCoords(event);
+    this.activeCanvasValve = getValveHit(this.pointer, this.config);
   }
 
   _handlePointerMove(event) {
     this._updatePointerCoords(event);
+    if (this.pointer.isDown && this.activeCanvasValve) {
+      this.activeCanvasValve = getValveHit(this.pointer, this.config);
+    }
   }
 
   _handlePointerUp() {
     this.pointer.isDown = false;
+    this.activeCanvasValve = null;
   }
 }

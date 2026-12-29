@@ -358,6 +358,60 @@ body {
   gap: 0.6rem;
 }
 
+.water-controls {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.btn-fill {
+  background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+  color: #052e16;
+  border-color: rgba(134, 239, 172, 0.5);
+  touch-action: none;
+}
+
+.btn-fill:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-fill.is-active {
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.4);
+  transform: translateY(1px);
+}
+
+.btn-drain {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #431407;
+  border-color: rgba(254, 215, 170, 0.5);
+  touch-action: none;
+}
+
+.btn-drain:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-drain.is-active {
+  box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.45);
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#hud-flow[data-state="filling"] {
+  color: #4ade80;
+}
+
+#hud-flow[data-state="draining"] {
+  color: #fb923c;
+}
+
+#hud-flow[data-state="matched"] {
+  color: #4ade80;
+}
+
 .hint {
   margin: 0;
   font-size: clamp(0.75rem, 1.4vw, 0.85rem);
