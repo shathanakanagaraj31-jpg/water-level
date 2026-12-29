@@ -1,8 +1,8 @@
 {
   "name": "water-level",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 8: basic buoyancy, gravity, drag, and collision physics).",
+  "description": "Water Level — HTML5 Canvas game (Phase 9: smooth Raise Water & Lower Water player controls with gauge slider).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",

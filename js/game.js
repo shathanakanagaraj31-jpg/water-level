@@ -172,8 +172,21 @@ export class Game {
   adjustWaterLevel(delta) {
     if (this.state.phase !== "playing") return;
     nudgeWaterLevel(this.state, delta, this.config);
-    this.syncHud();
+    disturbWaterSurface(this.state.waterSurface, delta > 0 ? 0.08 : 0.92, delta > 0 ? 110 : -85, 3);
+    this.syncWaterHud();
     this.render();
+  }
+
+  setWaterLevel(level) {
+    if (this.state.phase !== "playing") return;
+    const prev = this.state.waterLevel;
+    const target = Math.min(1, Math.max(0, level));
+    nudgeWaterLevel(this.state, target - prev, this.config);
+    const delta = this.state.waterLevel - prev;
+    if (Math.abs(delta) > 0.005) {
+      disturbWaterSurface(this.state.waterSurface, delta > 0 ? 0.08 : 0.92, delta > 0 ? 85 : -65, 3);
+    }
+    this.syncWaterHud();
   }
 
   destroy() {
@@ -281,9 +294,21 @@ export class Game {
     }
     if (this.hud.fillBtn) {
       this.hud.fillBtn.classList.toggle("is-active", this.state.isFilling);
+      this.hud.fillBtn.setAttribute("aria-pressed", String(this.state.isFilling));
     }
     if (this.hud.drainBtn) {
       this.hud.drainBtn.classList.toggle("is-active", this.state.isDraining);
+      this.hud.drainBtn.setAttribute("aria-pressed", String(this.state.isDraining));
+    }
+    if (this.hud.waterSlider) {
+      this.hud.waterSlider.value = String(displayWater);
+    }
+    if (this.hud.waterGaugeFill) {
+      this.hud.waterGaugeFill.style.width = `${displayWater}%`;
+      this.hud.waterGaugeFill.classList.toggle("is-matched", this.state.waterStatus === "matched");
+    }
+    if (this.hud.waterGaugeTarget) {
+      this.hud.waterGaugeTarget.style.left = `${displayTarget}%`;
     }
   }
 
@@ -306,6 +331,9 @@ export class Game {
     }
     if (this.hud.drainBtn) {
       this.hud.drainBtn.disabled = !isPlaying;
+    }
+    if (this.hud.waterSlider) {
+      this.hud.waterSlider.disabled = !isPlaying;
     }
     if (this.hud.canvasInfo && this.viewport) {
       const scalePercent = Math.round(this.viewport.scale * 100);

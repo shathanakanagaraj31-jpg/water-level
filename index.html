@@ -10,7 +10,7 @@
     <main class="game-shell">
       <header class="hud" aria-label="Game status">
         <div class="title-group">
-          <span class="phase-tag">Phase 8 · Object Physics</span>
+          <span class="phase-tag">Phase 9 · Player Controls</span>
           <h1>Water Level</h1>
         </div>
 
@@ -95,30 +95,64 @@
       </section>
 
       <footer class="controls">
-        <div class="meta-info">
-          <div class="water-controls" role="group" aria-label="Water level controls">
-            <button id="btn-fill" type="button" class="btn btn-fill" title="Hold to increase water level (W / ↑)">
-              ▲ Fill
-            </button>
-            <button id="btn-drain" type="button" class="btn btn-drain" title="Hold to decrease water level (S / ↓)">
-              ▼ Drain
-            </button>
+        <div class="water-dock" role="group" aria-label="Water level controls">
+          <button
+            id="btn-drain"
+            type="button"
+            class="btn btn-water btn-drain"
+            title="Hold to lower water level (S / ↓). Hold Shift for fine control."
+          >
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M10 14.5 4 7.5h12l-6 7Z" />
+            </svg>
+            <span>Lower Water</span>
+          </button>
+
+          <div class="gauge-wrap" title="Drag to set water level directly">
+            <div class="gauge-track">
+              <div id="water-gauge-fill" class="gauge-fill" style="width: 42%"></div>
+              <div id="water-gauge-target" class="gauge-target" style="left: 72%"></div>
+            </div>
+            <input
+              id="water-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="42"
+              aria-label="Water level slider"
+            />
           </div>
+
+          <button
+            id="btn-fill"
+            type="button"
+            class="btn btn-water btn-fill"
+            title="Hold to raise water level (W / ↑). Hold Shift for fine control."
+          >
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M10 5.5 16 12.5H4l6-7Z" />
+            </svg>
+            <span>Raise Water</span>
+          </button>
+        </div>
+
+        <div class="utility-bar">
           <p class="hint">
-            Hold <kbd>W</kbd>/<kbd>↑</kbd> Fill · <kbd>S</kbd>/<kbd>↓</kbd> Drain · Drag Objects · <kbd>Esc</kbd> Menu
+            <kbd>W</kbd>/<kbd>↑</kbd> Raise · <kbd>S</kbd>/<kbd>↓</kbd> Lower · <kbd>Shift</kbd> Fine · Drag Objects
           </p>
           <span id="hud-canvas-info" class="canvas-badge">1280×720 · 100%</span>
-        </div>
-        <div class="buttons">
-          <button id="btn-menu" type="button" class="btn btn-secondary">
-            Menu
-          </button>
-          <button id="btn-start" type="button" class="btn btn-primary">
-            Play
-          </button>
-          <button id="btn-reset" type="button" class="btn btn-secondary">
-            Reset
-          </button>
+          <div class="buttons">
+            <button id="btn-menu" type="button" class="btn btn-secondary">
+              Menu
+            </button>
+            <button id="btn-start" type="button" class="btn btn-primary">
+              Play
+            </button>
+            <button id="btn-reset" type="button" class="btn btn-secondary">
+              Reset
+            </button>
+          </div>
         </div>
       </footer>
     </main>

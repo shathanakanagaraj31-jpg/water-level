@@ -1,6 +1,50 @@
 import { LEVEL_PRESETS } from "./level.js";
 import { Game } from "./game.js";
 
+/**
+ * Binds a responsive hold button with pointer capture, quick-tap feedback,
+ * and keyboard activation support.
+ */
+function bindHoldButton(button, onChange, onTap) {
+  if (!button) return;
+
+  let isHeld = false;
+  let pointerId = null;
+
+  const activate = (event) => {
+    if (button.disabled) return;
+    event.preventDefault();
+    if (isHeld) return;
+    isHeld = true;
+    pointerId = event.pointerId;
+    if (typeof button.setPointerCapture === "function" && pointerId !== undefined) {
+      try {
+        button.setPointerCapture(pointerId);
+      } catch {
+        // Ignore if pointer capture is unsupported for synthetic events
+      }
+    }
+    if (onTap) onTap();
+    onChange(true);
+  };
+
+  const deactivate = (event) => {
+    if (!isHeld) return;
+    if (pointerId !== null && event?.pointerId !== undefined && event.pointerId !== pointerId) {
+      return;
+    }
+    isHeld = false;
+    pointerId = null;
+    onChange(false);
+  };
+
+  button.addEventListener("pointerdown", activate);
+  button.addEventListener("pointerup", deactivate);
+  button.addEventListener("pointercancel", deactivate);
+  button.addEventListener("lostpointercapture", deactivate);
+  window.addEventListener("blur", deactivate);
+}
+
 function buildLevelButtons(gridEl, onSelect) {
   if (!gridEl) return [];
   gridEl.innerHTML = "";
@@ -31,22 +75,6 @@ function buildLevelButtons(gridEl, onSelect) {
   });
 }
 
-function bindHoldButton(button, onChange) {
-  if (!button) return;
-
-  const activate = (event) => {
-    if (button.disabled) return;
-    event.preventDefault();
-    onChange(true);
-  };
-  const deactivate = () => onChange(false);
-
-  button.addEventListener("pointerdown", activate);
-  button.addEventListener("pointerup", deactivate);
-  button.addEventListener("pointerleave", deactivate);
-  button.addEventListener("pointercancel", deactivate);
-}
-
 function bootstrap() {
   const canvas = document.getElementById("game-canvas");
   const stage = document.getElementById("canvas-stage");
@@ -62,6 +90,7 @@ function bootstrap() {
 
   const fillBtn = document.getElementById("btn-fill");
   const drainBtn = document.getElementById("btn-drain");
+  const waterSlider = document.getElementById("water-slider");
 
   const hud = {
     level: document.getElementById("hud-level"),
@@ -75,13 +104,31 @@ function bootstrap() {
     levelButtons,
     fillBtn,
     drainBtn,
+    waterSlider,
+    waterGaugeFill: document.getElementById("water-gauge-fill"),
+    waterGaugeTarget: document.getElementById("water-gauge-target"),
   };
 
   game = new Game(canvas, hud, undefined, stage || canvas.parentElement);
   game.init();
 
-  bindHoldButton(fillBtn, (active) => game.setFillActive(active));
-  bindHoldButton(drainBtn, (active) => game.setDrainActive(active));
+  // Raise Water & Lower Water smooth hold + instant tap nudge controls
+  bindHoldButton(
+    fillBtn,
+    (active) => game.setFillActive(active),
+    () => game.adjustWaterLevel(0.015)
+  );
+  bindHoldButton(
+    drainBtn,
+    (active) => game.setDrainActive(active),
+    () => game.adjustWaterLevel(-0.015)
+  );
+
+  if (waterSlider) {
+    waterSlider.addEventListener("input", () => {
+      game.setWaterLevel(Number(waterSlider.value) / 100);
+    });
+  }
 
   const playBtn = document.getElementById("btn-play");
   const startBtn = document.getElementById("btn-start");

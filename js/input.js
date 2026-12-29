@@ -79,8 +79,9 @@ export class InputManager {
       this.isKeyDown("KeyS") ||
       this.virtualControls.drain ||
       this.activeCanvasValve === "drain";
+    const precision = this.isKeyDown("ShiftLeft") || this.isKeyDown("ShiftRight");
 
-    return { fill, drain };
+    return { fill, drain, precision };
   }
 
   _handleBlur() {

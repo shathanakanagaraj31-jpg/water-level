@@ -19,12 +19,15 @@ export const GAME_CONFIG = Object.freeze({
   water: Object.freeze({
     minLevel: 0,
     maxLevel: 1,
-    fillRate: 0.24, // 24% of tank per second
-    drainRate: 0.24, // 24% of tank per second
-    stepAmount: 0.05, // 5% per quick nudge
+    fillRate: 0.28, // 28% of tank per second at full valve opening
+    drainRate: 0.28, // 28% of tank per second at full valve opening
+    precisionFactor: 0.4, // Shift held for fine control
+    flowAccel: 1.8, // smooth valve open acceleration (level/s^2)
+    flowDecel: 3.2, // crisp valve close deceleration (level/s^2)
+    stepAmount: 0.04, // 4% per quick tap nudge
     targetTolerance: 0.02, // ±2% counts as matched
-    responseSpeed: 10, // visual ramp speed for stream / drain / waves
-    levelSmoothing: 11, // smooth inertial catch-up for rendered water height
+    responseSpeed: 11, // visual ramp speed for stream / drain / waves
+    levelSmoothing: 12, // smooth inertial catch-up for rendered water height
   }),
   wave: Object.freeze({
     columns: 48,

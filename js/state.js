@@ -34,6 +34,7 @@ export function createInitialState(config = GAME_CONFIG, levelId = 1) {
     flowRate: 0,
     isFilling: false,
     isDraining: false,
+    precisionMode: false,
     inflowIntensity: 0,
     outflowIntensity: 0,
     waveBoost: 0,

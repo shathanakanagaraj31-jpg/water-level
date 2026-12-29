@@ -34,43 +34,83 @@ export function nudgeWaterLevel(state, delta, config = GAME_CONFIG) {
  * Advances the water level and valve flow animation state for one fixed/clamped step.
  */
 export function stepWaterSystem(state, controls, dt, config = GAME_CONFIG) {
-  const { fillRate, drainRate, minLevel, maxLevel, targetTolerance, responseSpeed } = config.water;
+  const {
+    fillRate,
+    drainRate,
+    minLevel,
+    maxLevel,
+    targetTolerance,
+    responseSpeed,
+    precisionFactor = 0.4,
+    flowAccel = 1.8,
+    flowDecel = 3.2,
+  } = config.water;
 
   const wantFill = Boolean(controls?.fill);
   const wantDrain = Boolean(controls?.drain);
+  const precision = Boolean(controls?.precision);
+  const rateScale = precision ? precisionFactor : 1;
 
   const netDirection = (wantFill ? 1 : 0) - (wantDrain ? 1 : 0);
   const canFill = netDirection > 0 && state.waterLevel < maxLevel;
   const canDrain = netDirection < 0 && state.waterLevel > minLevel;
 
-  let flowRate = 0;
+  let targetFlow = 0;
   if (canFill) {
-    flowRate = fillRate;
+    targetFlow = fillRate * rateScale;
   } else if (canDrain) {
-    flowRate = -drainRate;
+    targetFlow = -drainRate * rateScale;
   }
 
-  state.waterLevel = clamp(state.waterLevel + flowRate * dt, minLevel, maxLevel);
-  const isFilling = canFill && state.waterLevel < maxLevel;
-  const isDraining = canDrain && state.waterLevel > minLevel;
-  state.flowRate = isFilling || isDraining ? flowRate : 0;
-  state.isFilling = isFilling;
-  state.isDraining = isDraining;
+  // Smooth inertial valve ramp so Raise / Lower feels responsive yet silky-smooth
+  const currentFlow = Number.isFinite(state.flowRate) ? state.flowRate : 0;
+  const isAccelerating =
+    targetFlow !== 0 &&
+    (Math.sign(targetFlow) === Math.sign(currentFlow) || currentFlow === 0) &&
+    Math.abs(targetFlow) > Math.abs(currentFlow);
+  const maxStep = (isAccelerating ? flowAccel : flowDecel) * Math.min(dt, 0.05);
+
+  let nextFlow = currentFlow;
+  if (Math.abs(targetFlow - currentFlow) <= maxStep) {
+    nextFlow = targetFlow;
+  } else {
+    nextFlow = currentFlow + Math.sign(targetFlow - currentFlow) * maxStep;
+  }
+
+  // Prevent residual drift at boundaries
+  if ((state.waterLevel >= maxLevel && nextFlow > 0) || (state.waterLevel <= minLevel && nextFlow < 0)) {
+    nextFlow = 0;
+  }
+
+  const prevLevel = state.waterLevel;
+  state.waterLevel = clamp(state.waterLevel + nextFlow * dt, minLevel, maxLevel);
+  if (
+    (canFill && state.waterLevel >= maxLevel) ||
+    (canDrain && state.waterLevel <= minLevel) ||
+    (nextFlow !== 0 && state.waterLevel === prevLevel)
+  ) {
+    nextFlow = 0;
+  }
+
+  state.flowRate = Math.abs(nextFlow) < 0.001 ? 0 : nextFlow;
+  state.isFilling = canFill && state.waterLevel < maxLevel;
+  state.isDraining = canDrain && state.waterLevel > minLevel;
+  state.precisionMode = precision;
 
   // Smoothly ramp visual stream / drain / wave agitation intensities
   const blend = Math.min(1, dt * responseSpeed);
-  const targetInflow = isFilling ? 1 : 0;
-  const targetOutflow = isDraining ? 1 : 0;
-  const targetWaveBoost = isFilling || isDraining ? 1 : 0;
+  const targetInflow = state.isFilling ? (precision ? 0.55 : 1) : 0;
+  const targetOutflow = state.isDraining ? (precision ? 0.55 : 1) : 0;
+  const targetWaveBoost = state.isFilling || state.isDraining ? (precision ? 0.45 : 1) : 0;
 
   state.inflowIntensity += (targetInflow - state.inflowIntensity) * blend;
   state.outflowIntensity += (targetOutflow - state.outflowIntensity) * blend;
   state.waveBoost += (targetWaveBoost - state.waveBoost) * blend;
 
   // Snap tiny floating residuals to zero when idle
-  if (!isFilling && state.inflowIntensity < 0.005) state.inflowIntensity = 0;
-  if (!isDraining && state.outflowIntensity < 0.005) state.outflowIntensity = 0;
-  if (!isFilling && !isDraining && state.waveBoost < 0.005) state.waveBoost = 0;
+  if (!state.isFilling && state.inflowIntensity < 0.005) state.inflowIntensity = 0;
+  if (!state.isDraining && state.outflowIntensity < 0.005) state.outflowIntensity = 0;
+  if (!state.isFilling && !state.isDraining && state.waveBoost < 0.005) state.waveBoost = 0;
 
   state.waterStatus = computeWaterStatus(
     state.waterLevel,
