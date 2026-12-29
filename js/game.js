@@ -4,6 +4,12 @@ import { createInitialState } from "./state.js";
 import { InputManager } from "./input.js";
 import { renderGame, setupCanvas } from "./renderer.js";
 import { nudgeWaterLevel, stepWaterSystem } from "./waterSystem.js";
+import {
+  disturbWaterSurface,
+  spawnFlowParticles,
+  stepWaterParticles,
+  stepWaterSurface,
+} from "./waterSimulation.js";
 
 export class Game {
   constructor(canvas, hudElements = {}, config = GAME_CONFIG, container = canvas.parentElement) {
@@ -57,11 +63,21 @@ export class Game {
     const preset = getLevelPreset(levelId);
     this.selectedLevel = preset.id;
 
-    // Preview the selected level live on the tank behind the menu
-    const { worldTime, waveTime } = this.state;
+    // Preview the selected level live on the tank behind the menu with smooth water transition
+    const { worldTime, waveTime, displayWaterLevel, waterSurface, waterParticles } = this.state;
+    const prevLevel = displayWaterLevel;
     this.state = createInitialState(this.config, preset.id);
     this.state.worldTime = worldTime;
     this.state.waveTime = waveTime;
+    this.state.displayWaterLevel = Number.isFinite(prevLevel) ? prevLevel : this.state.waterLevel;
+    if (waterSurface) this.state.waterSurface = waterSurface;
+    if (Array.isArray(waterParticles)) this.state.waterParticles = waterParticles;
+    disturbWaterSurface(
+      this.state.waterSurface,
+      0.5,
+      (this.state.waterLevel - this.state.displayWaterLevel) * -280,
+      5
+    );
 
     this.syncHud();
     this.render();
@@ -136,7 +152,7 @@ export class Game {
     const waveSpeed =
       this.state.phase === "playing"
         ? this.config.wave.speed * (1 + this.state.waveBoost * 0.9)
-        : this.config.wave.speed * 0.45;
+        : this.config.wave.speed * 0.55;
     this.state.waveTime += dt * waveSpeed;
     this.state.worldTime += dt;
 
@@ -152,6 +168,29 @@ export class Game {
         this.syncWaterHud();
       }
     }
+
+    // Smoothly ease rendered water level toward target level for fluid inertia
+    const smoothing = this.config.water?.levelSmoothing || 11;
+    const blend = Math.min(1, dt * smoothing);
+    this.state.displayWaterLevel += (this.state.waterLevel - this.state.displayWaterLevel) * blend;
+    if (Math.abs(this.state.waterLevel - this.state.displayWaterLevel) < 0.0005) {
+      this.state.displayWaterLevel = this.state.waterLevel;
+    }
+
+    // Advance spring-column wave simulation & splash/bubble particle physics
+    stepWaterSurface(this.state.waterSurface, dt, this.state.worldTime, {
+      stiffness: this.config.wave.stiffness,
+      damping: this.config.wave.damping,
+      spread: this.config.wave.spread,
+      inflowIntensity: this.state.inflowIntensity,
+      outflowIntensity: this.state.outflowIntensity,
+      waveBoost: this.state.waveBoost,
+    });
+
+    spawnFlowParticles(this.state.waterParticles, this.state, this.config);
+    const surfaceY =
+      this.config.tank.y + this.config.tank.height * (1 - this.state.displayWaterLevel);
+    stepWaterParticles(this.state.waterParticles, dt, this.config, surfaceY);
   }
 
   render() {

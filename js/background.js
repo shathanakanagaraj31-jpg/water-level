@@ -1,5 +1,6 @@
 import { GAME_CONFIG } from "./config.js";
 import { LEVEL_DATA } from "./level.js";
+import { sampleWaterSurfaceOffset } from "./waterSimulation.js";
 
 function drawRoundedRectPath(ctx, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2);
@@ -221,24 +222,117 @@ function drawDrainEffect(ctx, state, config, surfaceY) {
   ctx.restore();
 }
 
+function buildSurfacePoints(state, tank, surfaceY, bottom, steps = 48, shiftY = 0, scale = 1) {
+  const pts = [];
+  const waveBoost = state.waveBoost || 0;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = tank.x + t * tank.width;
+    const offset = state.waterSurface
+      ? sampleWaterSurfaceOffset(state.waterSurface, t, state.waveTime, waveBoost) * scale
+      : getWaveY(t * tank.width, 0, GAME_CONFIG.wave, state.waveTime, waveBoost * 6) * scale;
+    pts.push({ x, y: Math.min(bottom, Math.max(tank.y - 6, surfaceY + shiftY + offset)) });
+  }
+  return pts;
+}
+
+function traceSmoothCurve(ctx, points) {
+  if (points.length < 2) return;
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length - 1; i++) {
+    const midX = (points[i].x + points[i + 1].x) * 0.5;
+    const midY = (points[i].y + points[i + 1].y) * 0.5;
+    ctx.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
+  }
+  const last = points[points.length - 1];
+  ctx.lineTo(last.x, last.y);
+}
+
+function drawFlowParticles(ctx, state) {
+  const particles = state.waterParticles;
+  if (!particles || particles.length === 0) return;
+
+  for (const p of particles) {
+    const alpha = Math.max(0, 1 - p.life / p.maxLife);
+    if (p.type === "droplet") {
+      ctx.fillStyle = `rgba(224, 247, 255, ${alpha * 0.92})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.type === "bubble") {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(224, 247, 255, ${alpha * 0.25})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.78})`;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(p.x - p.radius * 0.3, p.y - p.radius * 0.3, Math.max(0.9, p.radius * 0.28), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+      ctx.fill();
+    }
+  }
+}
+
+function drawCausticWeb(ctx, state, tank, surfaceY, bottom) {
+  // Undulating bright caustic ribbons near the upper water zone
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+
+  for (let band = 0; band < 2; band++) {
+    const baseY = surfaceY + 28 + band * 44;
+    if (baseY > bottom - 16) continue;
+    ctx.beginPath();
+    for (let x = 0; x <= tank.width; x += 28) {
+      const py =
+        baseY +
+        Math.sin(x * 0.014 + state.worldTime * (1.8 + band * 0.4) + band * 2.1) * 11 +
+        Math.cos(x * 0.025 - state.worldTime * 1.2) * 5;
+      if (x === 0) ctx.moveTo(tank.x + x, py);
+      else ctx.lineTo(tank.x + x, py);
+    }
+    ctx.strokeStyle = band === 0 ? "rgba(186, 240, 255, 0.26)" : "rgba(125, 211, 252, 0.16)";
+    ctx.lineWidth = band === 0 ? 5 : 3;
+    ctx.stroke();
+  }
+
+  // Dancing caustic oval pools projected along the sandy seabed
+  for (let i = 0; i < 8; i++) {
+    const cx = tank.x + 80 + i * 124 + Math.sin(state.worldTime * 1.1 + i * 1.3) * 26;
+    const cy = bottom - 14 + Math.cos(state.worldTime * 1.5 + i) * 3;
+    const rx = 28 + Math.sin(state.worldTime * 2.2 + i * 0.9) * 8;
+    const alpha = 0.16 + Math.sin(state.worldTime * 2.8 + i * 1.7) * 0.07;
+    ctx.fillStyle = `rgba(224, 250, 255, ${alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 /**
- * Layer 3: Animated translucent water body with back wave, sunbeams, and front crest.
+ * Layer 3: Animated translucent water body with 3-layer spring waves, caustics, foam, and flow FX.
  */
 function drawWaterBody(ctx, state, config) {
   const { tank, colors, wave } = config;
   const bottom = tank.y + tank.height;
-  const surfaceY = tank.y + tank.height * (1 - state.waterLevel);
+  const visualLevel =
+    Number.isFinite(state.displayWaterLevel) ? state.displayWaterLevel : state.waterLevel;
+  const surfaceY = tank.y + tank.height * (1 - visualLevel);
   const ampBoost = (state.waveBoost || 0) * (wave.boostAmplitude || 0);
 
   // Inlet water stream drawn behind front crest so it splashes cleanly into the tank
   drawInletStream(ctx, state, config, surfaceY);
 
-  if (state.waterLevel > 0.002) {
-    // Back wave layer for depth
+  if (visualLevel > 0.002) {
+    // 1. Far parallax wave crest
     ctx.beginPath();
     ctx.moveTo(tank.x, bottom);
-    for (let x = 0; x <= tank.width; x += 10) {
-      const wy = getWaveY(x + 90, surfaceY - 5, wave, -state.waveTime * 0.75, ampBoost);
+    for (let x = 0; x <= tank.width; x += 14) {
+      const wy = getWaveY(x + 120, surfaceY - 8, wave, -state.waveTime * 0.65, ampBoost * 0.6);
       ctx.lineTo(tank.x + x, Math.min(bottom, wy));
     }
     ctx.lineTo(tank.x + tank.width, bottom);
@@ -246,47 +340,70 @@ function drawWaterBody(ctx, state, config) {
     ctx.fillStyle = colors.waterBack;
     ctx.fill();
 
-    // Main water gradient body
+    // 2. Mid-ground translucent swell
+    ctx.beginPath();
+    ctx.moveTo(tank.x, bottom);
+    for (let x = 0; x <= tank.width; x += 12) {
+      const wy = getWaveY(x + 48, surfaceY - 3, wave, state.waveTime * 0.85, ampBoost * 0.8);
+      ctx.lineTo(tank.x + x, Math.min(bottom, wy));
+    }
+    ctx.lineTo(tank.x + tank.width, bottom);
+    ctx.closePath();
+    ctx.fillStyle = colors.waterMidWave || "rgba(14, 165, 233, 0.56)";
+    ctx.fill();
+
+    // 3. Main spring-column water surface with smooth quadratic curve
+    const surfacePoints = buildSurfacePoints(state, tank, surfaceY, bottom, 48, 0, 1);
+
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(tank.x, bottom);
-    for (let x = 0; x <= tank.width; x += 8) {
-      const wy = getWaveY(x, surfaceY, wave, state.waveTime, ampBoost);
-      ctx.lineTo(tank.x + x, Math.min(bottom, wy));
-    }
+    ctx.lineTo(surfacePoints[0].x, surfacePoints[0].y);
+    traceSmoothCurve(ctx, surfacePoints);
     ctx.lineTo(tank.x + tank.width, bottom);
     ctx.closePath();
 
     const waterGrad = ctx.createLinearGradient(0, surfaceY, 0, bottom);
     waterGrad.addColorStop(0, colors.waterTop);
-    waterGrad.addColorStop(0.32, colors.waterMid);
+    waterGrad.addColorStop(0.28, colors.waterMid);
     waterGrad.addColorStop(1, colors.waterDeep);
     ctx.fillStyle = waterGrad;
     ctx.fill();
 
-    // Clip sunbeams, fish, drain effect, and bubbles inside the water body
+    // Clip sunbeams, caustics, fish, drain effect, and bubbles inside the water body
     ctx.clip();
 
     // Diagonal shimmering light rays from the water surface
-    for (let i = 0; i < 5; i++) {
-      const base = tank.x + 110 + i * 210 + Math.sin(state.worldTime * 0.5 + i) * 18;
-      const beamGrad = ctx.createLinearGradient(base, surfaceY, base + 90, bottom);
-      beamGrad.addColorStop(0, "rgba(255, 255, 255, 0.2)");
+    for (let i = 0; i < 6; i++) {
+      const base = tank.x + 85 + i * 185 + Math.sin(state.worldTime * 0.55 + i * 1.1) * 22;
+      const beamGrad = ctx.createLinearGradient(base, surfaceY, base + 95, bottom);
+      beamGrad.addColorStop(0, "rgba(255, 255, 255, 0.24)");
+      beamGrad.addColorStop(0.65, "rgba(186, 230, 253, 0.08)");
       beamGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
-      ctx.moveTo(base - 24, surfaceY - 12);
-      ctx.lineTo(base + 34, surfaceY - 12);
-      ctx.lineTo(base + 150, bottom);
-      ctx.lineTo(base + 48, bottom);
+      ctx.moveTo(base - 22, surfaceY - 16);
+      ctx.lineTo(base + 36, surfaceY - 16);
+      ctx.lineTo(base + 155, bottom);
+      ctx.lineTo(base + 42, bottom);
       ctx.closePath();
       ctx.fill();
     }
 
+    // Underwater caustic light ribbons & seabed shimmer
+    drawCausticWeb(ctx, state, tank, surfaceY, bottom);
+
+    // Translucent foam thickness band tucked just underneath the crest
+    ctx.beginPath();
+    traceSmoothCurve(ctx, surfacePoints);
+    ctx.strokeStyle = colors.waterFoam || "rgba(232, 251, 255, 0.5)";
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
     // Ambient schooling fish swimming inside water
     drawAmbientFish(ctx, state, tank, surfaceY, bottom);
 
-    // Rising animated bubbles
+    // Rising ambient bubbles
     drawBubbles(ctx, state, tank, surfaceY, bottom);
 
     // Drain suction swirl near bottom-right grate
@@ -294,18 +411,36 @@ function drawWaterBody(ctx, state, config) {
 
     ctx.restore();
 
-    // Shimmering water crest line
+    // Crisp bright meniscus crest line along top edge
     ctx.beginPath();
-    for (let x = 0; x <= tank.width; x += 8) {
-      const px = tank.x + x;
-      const py = Math.min(bottom, getWaveY(x, surfaceY, wave, state.waveTime, ampBoost));
-      if (x === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
+    traceSmoothCurve(ctx, surfacePoints);
     ctx.strokeStyle = colors.waterHighlight;
     ctx.lineWidth = 3.5;
+    ctx.lineCap = "round";
     ctx.stroke();
+
+    // Subtle sparkle glints dancing along wave crests
+    for (let i = 3; i < surfacePoints.length - 3; i += 6) {
+      const p = surfacePoints[i];
+      const shimmer = Math.sin(state.worldTime * 4.5 + i * 1.4);
+      if (shimmer > 0.45) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(shimmer - 0.45) * 1.4})`;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y - 1, 10, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Subtle wet-glass meniscus glow hugging left and right tank walls
+    const leftY = surfacePoints[0].y;
+    const rightY = surfacePoints[surfacePoints.length - 1].y;
+    ctx.fillStyle = "rgba(224, 247, 255, 0.42)";
+    ctx.fillRect(tank.x, leftY - 4, 4, 18);
+    ctx.fillRect(tank.x + tank.width - 4, rightY - 4, 4, 18);
   }
+
+  // Dynamic splash droplets and plunge bubbles rendered above the surface crest
+  drawFlowParticles(ctx, state);
 
   // Target level marker (glows green when matched!)
   const isMatched = state.waterStatus === "matched";
@@ -597,7 +732,12 @@ function drawBubbles(ctx, state, tank, surfaceY, bottom) {
 /**
  * Layer 5: Colorful beveled solid platforms inside the tank.
  */
-function drawPlatforms(ctx) {
+function drawPlatforms(ctx, state, config) {
+  const { tank } = config;
+  const visualLevel =
+    Number.isFinite(state?.displayWaterLevel) ? state.displayWaterLevel : (state?.waterLevel ?? 0);
+  const surfaceY = tank.y + tank.height * (1 - visualLevel);
+
   for (const p of LEVEL_DATA.platforms) {
     // Soft drop shadow beneath each platform
     ctx.fillStyle = "rgba(3, 22, 38, 0.28)";
@@ -631,6 +771,22 @@ function drawPlatforms(ctx) {
     ctx.fillStyle = p.accentColor;
     drawRoundedRectPath(ctx, p.x + 8, p.y, p.width - 16, 3.5, 2);
     ctx.fill();
+
+    // Dancing underwater caustic shimmer if the platform is submerged
+    if (p.y > surfaceY + 4) {
+      ctx.save();
+      drawRoundedRectPath(ctx, p.x, p.y - 2, p.width, 10, 5);
+      ctx.clip();
+      const shimmerX =
+        p.x + ((state.worldTime * 48 + p.x * 0.5) % (p.width + 90)) - 45;
+      const caustGrad = ctx.createLinearGradient(shimmerX - 28, 0, shimmerX + 28, 0);
+      caustGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+      caustGrad.addColorStop(0.5, "rgba(224, 250, 255, 0.45)");
+      caustGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = caustGrad;
+      ctx.fillRect(p.x, p.y - 2, p.width, 10);
+      ctx.restore();
+    }
 
     // Crisp outline
     ctx.strokeStyle = "rgba(7, 30, 48, 0.42)";
@@ -764,6 +920,6 @@ export function drawTankEnvironment(ctx, state, config = GAME_CONFIG) {
   drawWaterBody(ctx, state, config);
 
   // Crisp solid platforms and enclosing tank walls on top
-  drawPlatforms(ctx);
+  drawPlatforms(ctx, state, config);
   drawTankWalls(ctx, config, state);
 }

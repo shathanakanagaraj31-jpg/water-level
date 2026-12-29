@@ -24,12 +24,18 @@ export const GAME_CONFIG = Object.freeze({
     stepAmount: 0.05, // 5% per quick nudge
     targetTolerance: 0.02, // ±2% counts as matched
     responseSpeed: 10, // visual ramp speed for stream / drain / waves
+    levelSmoothing: 11, // smooth inertial catch-up for rendered water height
   }),
   wave: Object.freeze({
+    columns: 48,
     amplitude: 8,
     boostAmplitude: 6,
     frequency: 0.013,
     speed: 2.2,
+    stiffness: 140,
+    damping: 4.2,
+    spread: 0.24,
+    maxParticles: 120,
   }),
   colors: Object.freeze({
     // Cheerful sunlit aquarium backdrop
@@ -48,7 +54,9 @@ export const GAME_CONFIG = Object.freeze({
     waterMid: "rgba(2, 138, 206, 0.88)",
     waterDeep: "rgba(5, 78, 125, 0.94)",
     waterBack: "rgba(125, 232, 255, 0.45)",
-    waterHighlight: "rgba(235, 251, 255, 0.85)",
+    waterMidWave: "rgba(14, 165, 233, 0.56)",
+    waterFoam: "rgba(232, 251, 255, 0.5)",
+    waterHighlight: "rgba(240, 252, 255, 0.92)",
     sandTop: "#f7d58b",
     sandMid: "#e2b25d",
     sandDark: "#b58134",

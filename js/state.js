@@ -1,5 +1,6 @@
 import { GAME_CONFIG } from "./config.js";
 import { getLevelPreset } from "./level.js";
+import { createWaterSurface } from "./waterSimulation.js";
 
 /**
  * Clamps a numeric value between min and max.
@@ -19,6 +20,7 @@ export function createInitialState(config = GAME_CONFIG, levelId = 1) {
   const clampedTarget = clamp(targetWater, 0, 1);
   const tolerance = config.water ? config.water.targetTolerance : 0.02;
   const diff = clampedWater - clampedTarget;
+  const columns = config.wave?.columns || 48;
 
   return {
     phase: "ready", // "ready" | "playing" | "paused" | "gameover"
@@ -26,6 +28,7 @@ export function createInitialState(config = GAME_CONFIG, levelId = 1) {
     levelName: preset ? preset.name : "Coral Bay",
     score: 0,
     waterLevel: clampedWater,
+    displayWaterLevel: clampedWater,
     targetWaterLevel: clampedTarget,
     flowRate: 0,
     isFilling: false,
@@ -33,7 +36,9 @@ export function createInitialState(config = GAME_CONFIG, levelId = 1) {
     inflowIntensity: 0,
     outflowIntensity: 0,
     waveBoost: 0,
-    waterStatus: Math.abs(diff) <= tolerance ? "matched" : diff < 0 ? "below" : "above",
+    waterStatus: Math.abs(diff) <= tolerance + 1e-9 ? "matched" : diff < 0 ? "below" : "above",
+    waterSurface: createWaterSurface(columns),
+    waterParticles: [],
     waveTime: 0,
     worldTime: 0,
     elapsedTime: 0,

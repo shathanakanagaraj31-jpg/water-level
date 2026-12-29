@@ -1,13 +1,13 @@
 {
   "name": "water-level",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 5: interactive water fill and drain system).",
+  "description": "Water Level — HTML5 Canvas game (Phase 6: smooth spring-column wave animation and realistic water visual effects).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",
     "test": "node --test",
-    "check": "node --check scripts/dev-server.js && node --check js/config.js && node --check js/viewport.js && node --check js/level.js && node --check js/waterSystem.js && node --check js/background.js && node --check js/state.js && node --check js/input.js && node --check js/renderer.js && node --check js/game.js && node --check js/main.js"
+    "check": "node --check scripts/dev-server.js && node --check js/config.js && node --check js/viewport.js && node --check js/level.js && node --check js/waterSystem.js && node --check js/waterSimulation.js && node --check js/background.js && node --check js/state.js && node --check js/input.js && node --check js/renderer.js && node --check js/game.js && node --check js/main.js"
   },
   "engines": {
     "node": ">=20.0.0"
