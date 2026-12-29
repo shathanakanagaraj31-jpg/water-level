@@ -189,6 +189,31 @@ export function createLevelObjects(levelId = 1, config = GAME_CONFIG) {
   } else if (preset.id === 3) {
     objects.find((o) => o.id === "box-float-1").x = tank.x + 235;
     objects.find((o) => o.id === "float-raft-right").x = tank.x + 920;
+    // Extra challenging objects for Level 3 ("Deep Trench")
+    objects.push(
+      {
+        id: "stone-trench-extra",
+        type: "stone",
+        x: tank.x + 480,
+        y: bottom - 22,
+        width: 58,
+        height: 44,
+        rotation: 0,
+        mossy: false,
+        color: "#64748b",
+        lightColor: "#94a3b8",
+        darkColor: "#334155",
+      },
+      {
+        id: "box-trench-extra",
+        type: "wooden_box",
+        x: tank.x + 625,
+        y: surfaceY - 12,
+        width: 48,
+        height: 48,
+        rotation: 0,
+      }
+    );
   } else if (preset.id === 4) {
     objects.find((o) => o.id === "ball-gold").x = tank.x + 735;
     objects.find((o) => o.id === "box-float-2").x = tank.x + 845;

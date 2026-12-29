@@ -1,8 +1,8 @@
 {
   "name": "water-level",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 17: Level 2 victory condition and automatic Level 3 unlocking).",
+  "description": "Water Level — HTML5 Canvas game (Phase 18: difficult Level 3 with counter-phase obstacles and extra objects).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",

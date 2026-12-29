@@ -231,11 +231,66 @@ export const LEVEL_2_OBSTACLES = Object.freeze([
 ]);
 
 /**
+ * Additional challenging obstacles introduced in Level 3 ("Deep Trench").
+ */
+export const LEVEL_3_OBSTACLES = Object.freeze([
+  Object.freeze({
+    id: "trench-gate-left",
+    x: 420,
+    y: 250,
+    width: 26,
+    height: 155,
+    style: "obstacle",
+    bodyColor: "#6d28d9",
+    bodyDark: "#3b0764",
+    capColor: "#c084fc",
+    accentColor: "#f0abfc",
+  }),
+  Object.freeze({
+    id: "trench-gate-right",
+    x: 805,
+    y: 250,
+    width: 26,
+    height: 155,
+    style: "obstacle",
+    bodyColor: "#6d28d9",
+    bodyDark: "#3b0764",
+    capColor: "#c084fc",
+    accentColor: "#f0abfc",
+  }),
+  Object.freeze({
+    id: "trench-cap-top",
+    x: 540,
+    y: 162,
+    width: 185,
+    height: 20,
+    style: "coral",
+    bodyColor: "#334155",
+    bodyDark: "#0f172a",
+    capColor: "#f43f5e",
+    accentColor: "#fda4af",
+  }),
+]);
+
+/**
  * Returns the active solid platforms & obstacles for a given level.
  * Optionally accepts worldTime to animate moving obstacles in Level 2+.
  */
 export function getLevelPlatforms(levelId = 1, worldTime = 0) {
   const id = Number(levelId);
+  if (id >= 3) {
+    const swayA = Math.sin(worldTime * 1.45) * 56;
+    const swayB = -swayA;
+    const movingL2 = LEVEL_2_OBSTACLES.map((obs) =>
+      obs.id === "reef-baffle-mid" ? { ...obs, y: obs.y + swayA * 0.65 } : obs
+    );
+    const movingL3 = LEVEL_3_OBSTACLES.map((obs) => {
+      if (obs.id === "trench-gate-left") return { ...obs, y: obs.y + swayA };
+      if (obs.id === "trench-gate-right") return { ...obs, y: obs.y + swayB };
+      return obs;
+    });
+    return Object.freeze([...TANK_PLATFORMS, ...movingL2, ...movingL3]);
+  }
   if (id >= 2) {
     const swayY = Math.sin(worldTime * 1.15) * 42;
     const movingObstacles = LEVEL_2_OBSTACLES.map((obs) =>
