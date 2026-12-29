@@ -1,12 +1,16 @@
+import { GAME_CONFIG } from "./config.js";
+import { screenToLogical } from "./viewport.js";
+
 /**
- * Tracks keyboard and pointer input for the game loop.
- * Ready to be wired to player actions in Phase 2.
+ * Tracks keyboard and pointer input mapped into logical canvas coordinates.
+ * Ready to be wired to player actions in upcoming gameplay phases.
  */
 export class InputManager {
-  constructor(targetElement, { onStart, onReset } = {}) {
+  constructor(targetElement, { onStart, onReset, config = GAME_CONFIG } = {}) {
     this.targetElement = targetElement;
     this.onStart = onStart;
     this.onReset = onReset;
+    this.config = config;
     this.keys = new Set();
     this.pointer = { x: 0, y: 0, isDown: false };
 
@@ -60,8 +64,15 @@ export class InputManager {
 
   _updatePointerCoords(event) {
     const rect = this.targetElement.getBoundingClientRect();
-    this.pointer.x = event.clientX - rect.left;
-    this.pointer.y = event.clientY - rect.top;
+    const mapped = screenToLogical(
+      event.clientX,
+      event.clientY,
+      rect,
+      this.config.width,
+      this.config.height
+    );
+    this.pointer.x = mapped.x;
+    this.pointer.y = mapped.y;
   }
 
   _handlePointerDown(event) {

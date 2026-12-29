@@ -2,6 +2,7 @@ import { Game } from "./game.js";
 
 function bootstrap() {
   const canvas = document.getElementById("game-canvas");
+  const stage = document.getElementById("canvas-stage");
   if (!canvas) {
     throw new Error("Canvas element #game-canvas not found.");
   }
@@ -11,9 +12,10 @@ function bootstrap() {
     water: document.getElementById("hud-water"),
     score: document.getElementById("hud-score"),
     status: document.getElementById("hud-status"),
+    canvasInfo: document.getElementById("hud-canvas-info"),
   };
 
-  const game = new Game(canvas, hud);
+  const game = new Game(canvas, hud, undefined, stage || canvas.parentElement);
   game.init();
 
   const startBtn = document.getElementById("btn-start");

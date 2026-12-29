@@ -4,13 +4,18 @@ import { InputManager } from "./input.js";
 import { renderGame, setupCanvas } from "./renderer.js";
 
 export class Game {
-  constructor(canvas, hudElements = {}, config = GAME_CONFIG) {
+  constructor(canvas, hudElements = {}, config = GAME_CONFIG, container = canvas.parentElement) {
     this.canvas = canvas;
+    this.container = container;
     this.hud = hudElements;
     this.config = config;
-    this.ctx = setupCanvas(canvas, config);
+
+    const { ctx, metrics } = setupCanvas(canvas, container, config);
+    this.ctx = ctx;
+    this.viewport = metrics;
     this.state = createInitialState(config);
     this.input = new InputManager(canvas, {
+      config,
       onStart: () => {
         if (this.state.phase === "ready") {
           this.start();
@@ -20,16 +25,20 @@ export class Game {
     });
 
     this.rafId = null;
+    this.resizeObserver = null;
+    this.dprQuery = null;
     this.lastTimestamp = 0;
+
     this._tick = this._tick.bind(this);
     this._handleResize = this._handleResize.bind(this);
+    this._handleDprChange = this._handleDprChange.bind(this);
   }
 
   init() {
     this.input.attach();
-    window.addEventListener("resize", this._handleResize);
+    this._bindViewportObservers();
+    this._handleResize();
     this.syncHud();
-    this.render();
     this._startLoop();
   }
 
@@ -52,6 +61,17 @@ export class Game {
     }
     this.input.detach();
     window.removeEventListener("resize", this._handleResize);
+    window.removeEventListener("orientationchange", this._handleResize);
+
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+
+    if (this.dprQuery) {
+      this.dprQuery.removeEventListener("change", this._handleDprChange);
+      this.dprQuery = null;
+    }
   }
 
   update(dt) {
@@ -65,7 +85,7 @@ export class Game {
   }
 
   render() {
-    renderGame(this.ctx, this.state, this.config);
+    renderGame(this.ctx, this.state, this.config, this.viewport);
   }
 
   syncHud() {
@@ -84,6 +104,36 @@ export class Game {
     if (this.hud.status) {
       this.hud.status.textContent = statusLabels[this.state.phase] || this.state.phase;
     }
+    if (this.hud.canvasInfo && this.viewport) {
+      const scalePercent = Math.round(this.viewport.scale * 100);
+      this.hud.canvasInfo.textContent = `${this.viewport.logicalWidth}×${this.viewport.logicalHeight} · ${scalePercent}%`;
+    }
+  }
+
+  _bindViewportObservers() {
+    window.addEventListener("resize", this._handleResize);
+    window.addEventListener("orientationchange", this._handleResize);
+
+    if (typeof ResizeObserver !== "undefined" && this.container) {
+      this.resizeObserver = new ResizeObserver(this._handleResize);
+      this.resizeObserver.observe(this.container);
+    }
+
+    this._watchDpr();
+  }
+
+  _watchDpr() {
+    if (typeof window.matchMedia !== "function") return;
+    if (this.dprQuery) {
+      this.dprQuery.removeEventListener("change", this._handleDprChange);
+    }
+    this.dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    this.dprQuery.addEventListener("change", this._handleDprChange);
+  }
+
+  _handleDprChange() {
+    this._watchDpr();
+    this._handleResize();
   }
 
   _startLoop() {
@@ -103,7 +153,10 @@ export class Game {
   }
 
   _handleResize() {
-    this.ctx = setupCanvas(this.canvas, this.config);
+    const { ctx, metrics } = setupCanvas(this.canvas, this.container, this.config);
+    this.ctx = ctx;
+    this.viewport = metrics;
+    this.syncHud();
     this.render();
   }
 }

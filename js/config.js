@@ -1,19 +1,22 @@
 export const GAME_CONFIG = Object.freeze({
-  width: 900,
-  height: 540,
+  // Logical 16:9 HD coordinate space used by all rendering and gameplay math
+  width: 1280,
+  height: 720,
+  aspectRatio: 16 / 9,
+  maxDpr: 2,
   maxDeltaTime: 0.05,
   tank: Object.freeze({
-    x: 130,
-    y: 78,
-    width: 640,
-    height: 392,
-    borderRadius: 16,
+    x: 190,
+    y: 112,
+    width: 900,
+    height: 510,
+    borderRadius: 20,
   }),
   initialWaterLevel: 0.42,
   targetWaterLevel: 0.72,
   wave: Object.freeze({
-    amplitude: 6,
-    frequency: 0.018,
+    amplitude: 8,
+    frequency: 0.014,
     speed: 2.2,
   }),
   colors: Object.freeze({

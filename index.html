@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Water Level — HTML5 Canvas Game</title>
     <link rel="stylesheet" href="./css/style.css" />
   </head>
@@ -10,7 +10,7 @@
     <main class="game-shell">
       <header class="hud" aria-label="Game status">
         <div class="title-group">
-          <span class="phase-tag">Phase 1 · Canvas Initialized</span>
+          <span class="phase-tag">Phase 2 · Responsive Canvas</span>
           <h1>Water Level</h1>
         </div>
 
@@ -34,17 +34,19 @@
         </div>
       </header>
 
-      <section class="canvas-stage" aria-label="Game canvas">
-        <canvas id="game-canvas" width="900" height="540">
+      <section id="canvas-stage" class="canvas-stage" aria-label="Game canvas">
+        <canvas id="game-canvas" width="1280" height="720">
           Your browser does not support the HTML5 Canvas element.
         </canvas>
       </section>
 
       <footer class="controls">
-        <p class="hint">
-          Press <kbd>Space</kbd> or click <strong>Start Game</strong> to begin.
-          Press <kbd>R</kbd> to reset.
-        </p>
+        <div class="meta-info">
+          <p class="hint">
+            <kbd>Space</kbd> Start · <kbd>R</kbd> Reset
+          </p>
+          <span id="hud-canvas-info" class="canvas-badge">1280×720 · 100%</span>
+        </div>
         <div class="buttons">
           <button id="btn-start" type="button" class="btn btn-primary">
             Start Game
