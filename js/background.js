@@ -962,6 +962,20 @@ export function drawTankEnvironment(ctx, state, config = GAME_CONFIG) {
     }
   }
 
+  // Celebratory confetti burst on victory
+  if (Array.isArray(state.victoryParticles) && state.victoryParticles.length > 0) {
+    for (const p of state.victoryParticles) {
+      const alpha = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   // Enclosing tank walls, inlet/drain hardware, and glass reflections on top
   drawTankWalls(ctx, config, state);
 }

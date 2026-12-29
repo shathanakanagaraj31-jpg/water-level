@@ -300,6 +300,7 @@ export class Game {
         if (this.state.holdMatchTime >= 1.25 && !controls.fill && !controls.drain) {
           this.state.phase = "won";
           this.state.unlockedNext = this.unlockNextLevel();
+          this._spawnVictoryBurst();
           this.input.setVirtualControl("fill", false);
           this.input.setVirtualControl("drain", false);
           this.syncHud();
@@ -386,6 +387,23 @@ export class Game {
       }
     }
     effects.length = write;
+
+    // Update celebratory victory confetti particles
+    if (Array.isArray(this.state.victoryParticles) && this.state.victoryParticles.length > 0) {
+      const vp = this.state.victoryParticles;
+      let vWrite = 0;
+      for (let i = 0; i < vp.length; i++) {
+        const p = vp[i];
+        p.life += dt;
+        if (p.life < p.maxLife) {
+          p.vy += 260 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          vp[vWrite++] = p;
+        }
+      }
+      vp.length = vWrite;
+    }
   }
 
   render() {
@@ -478,18 +496,29 @@ export class Game {
       const isLost = this.state.phase === "out_of_moves" || this.state.phase === "gameover";
       this.hud.resultOverlay.classList.toggle("is-hidden", !isWon && !isLost);
       if (isWon || isLost) {
+        const isFinalWin = isWon && this.state.level >= 3;
         if (this.hud.resultBadge) {
-          this.hud.resultBadge.textContent = isWon ? "Level Complete" : "Try Again";
+          this.hud.resultBadge.textContent = isFinalWin
+            ? "Game Complete!"
+            : isWon
+              ? "Level Complete"
+              : "Try Again";
         }
         if (this.hud.resultTitle) {
-          this.hud.resultTitle.textContent = isWon ? "WELL DONE!" : "OUT OF MOVES";
+          this.hud.resultTitle.textContent = isFinalWin
+            ? "CHAMPION!"
+            : isWon
+              ? "WELL DONE!"
+              : "OUT OF MOVES";
         }
         if (this.hud.resultSubtitle) {
-          this.hud.resultSubtitle.textContent = isWon
-            ? this.state.unlockedNext
-              ? `Level ${this.state.level} cleared! Level ${this.state.level + 1} unlocked!`
-              : `Level ${this.state.level} target reached and held steady.`
-            : `Reach ${Math.round(this.state.targetWaterLevel * 100)}% before running out of moves.`;
+          this.hud.resultSubtitle.textContent = isFinalWin
+            ? "Congratulations! You conquered the Deep Trench and completed Water Level!"
+            : isWon
+              ? this.state.unlockedNext
+                ? `Level ${this.state.level} cleared! Level ${this.state.level + 1} unlocked!`
+                : `Level ${this.state.level} target reached and held steady.`
+              : `Reach ${Math.round(this.state.targetWaterLevel * 100)}% before running out of moves.`;
         }
         if (this.hud.resultScore) this.hud.resultScore.textContent = String(this.state.score);
         if (this.hud.resultMoves) this.hud.resultMoves.textContent = String(this.state.movesRemaining);
@@ -536,6 +565,28 @@ export class Game {
     }
 
     this.syncWaterHud();
+  }
+
+  _spawnVictoryBurst() {
+    const { tank } = this.config;
+    const cx = tank.x + tank.width / 2;
+    const cy = tank.y + tank.height * (1 - this.state.displayWaterLevel);
+    const colors = ["#fbbf24", "#38bdf8", "#4ade80", "#f472b6", "#c084fc", "#ffffff"];
+    this.state.victoryParticles = [];
+    for (let i = 0; i < 60; i++) {
+      const angle = (Math.PI * 2 * i) / 60 + (Math.random() - 0.5) * 0.2;
+      const speed = 120 + Math.random() * 240;
+      this.state.victoryParticles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 120,
+        size: 5 + Math.random() * 6,
+        color: colors[i % colors.length],
+        life: 0,
+        maxLife: 1.8 + Math.random() * 1.1,
+      });
+    }
   }
 
   _bindViewportObservers() {
