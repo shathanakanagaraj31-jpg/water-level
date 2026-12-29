@@ -69,5 +69,5 @@ test("computeScoreBreakdown returns detailed points and 1-3 star rating", () => 
   assert.equal(b.accuracyPoints, 500);
   assert.equal(b.moveBonus, state.maxMoves * 100);
   assert.equal(b.stars, 3);
-  assert.equal(b.total, (b.accuracyPoints + b.moveBonus + b.matchBonus) * b.levelMultiplier);
+  assert.equal(b.total, (b.accuracyPoints + b.moveBonus + b.matchBonus + b.timeBonus) * b.levelMultiplier);
 });

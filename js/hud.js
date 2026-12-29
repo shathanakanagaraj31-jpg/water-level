@@ -10,18 +10,29 @@ export function spendMove(state) {
 }
 
 /**
- * Computes a detailed score breakdown and 1-3 star rating for the victory screen.
+ * Computes a detailed score breakdown and 1-3 star rating for the victory screen,
+ * factoring in completed objective, remaining moves, and time-based performance.
  */
 export function computeScoreBreakdown(state) {
   if (!state) {
-    return { accuracyPoints: 0, moveBonus: 0, matchBonus: 0, levelMultiplier: 1, total: 0, stars: 1 };
+    return {
+      accuracyPoints: 0,
+      moveBonus: 0,
+      matchBonus: 0,
+      timeBonus: 0,
+      levelMultiplier: 1,
+      total: 0,
+      stars: 1,
+    };
   }
   const accuracy = Math.max(0, 1 - Math.abs(state.waterLevel - state.targetWaterLevel) / 0.5);
   const accuracyPoints = Math.round(accuracy * 100) * 5;
   const moveBonus = Math.max(0, state.movesRemaining || 0) * 100;
   const levelMultiplier = state.level || 1;
   const matchBonus = state.waterStatus === "matched" ? 500 : 0;
-  const total = (accuracyPoints + moveBonus + matchBonus) * levelMultiplier;
+  const elapsed = Math.max(0, state.elapsedTime || 0);
+  const timeBonus = matchBonus > 0 ? Math.max(0, Math.round((45 - elapsed) * 10)) : 0;
+  const total = (accuracyPoints + moveBonus + matchBonus + timeBonus) * levelMultiplier;
 
   const moveRatio = state.maxMoves > 0 ? (state.movesRemaining || 0) / state.maxMoves : 0;
   let stars = 1;
@@ -30,7 +41,7 @@ export function computeScoreBreakdown(state) {
     else if (moveRatio >= 0.2) stars = 2;
   }
 
-  return { accuracyPoints, moveBonus, matchBonus, levelMultiplier, total, stars };
+  return { accuracyPoints, moveBonus, matchBonus, timeBonus, levelMultiplier, total, stars };
 }
 
 /**

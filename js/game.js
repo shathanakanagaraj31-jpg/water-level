@@ -533,7 +533,7 @@ export class Game {
         }
         if (this.hud.resultBreakdown) {
           this.hud.resultBreakdown.textContent = isWon
-            ? `Accuracy +${breakdown.accuracyPoints} · Moves +${breakdown.moveBonus} · Match +${breakdown.matchBonus} (×${breakdown.levelMultiplier})`
+            ? `Accuracy +${breakdown.accuracyPoints} · Moves +${breakdown.moveBonus} · Match +${breakdown.matchBonus} · Speed +${breakdown.timeBonus} (×${breakdown.levelMultiplier})`
             : `Try holding Shift for fine control when nearing ${Math.round(this.state.targetWaterLevel * 100)}%.`;
         }
         if (this.hud.nextLevelBtn) {
