@@ -944,6 +944,23 @@ export function drawTankEnvironment(ctx, state, config = GAME_CONFIG) {
     }
   }
 
+  // Subtle expanding contact rings when sprites collide firmly
+  if (Array.isArray(state.impactEffects) && state.impactEffects.length > 0) {
+    for (const fx of state.impactEffects) {
+      const t = Math.min(1, fx.life / fx.maxLife);
+      const radius = 6 + t * (16 + fx.strength * 14);
+      const alpha = (1 - t) * (0.45 + fx.strength * 0.4);
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+      ctx.strokeStyle =
+        fx.kind === "object"
+          ? `rgba(254, 240, 138, ${alpha})`
+          : `rgba(224, 247, 255, ${alpha})`;
+      ctx.lineWidth = 2.5 * (1 - t * 0.5);
+      ctx.stroke();
+    }
+  }
+
   // Enclosing tank walls, inlet/drain hardware, and glass reflections on top
   drawTankWalls(ctx, config, state);
 }

@@ -253,8 +253,31 @@ export class Game {
       this.config.tank.y + this.config.tank.height * (1 - this.state.displayWaterLevel);
     stepWaterParticles(this.state.waterParticles, dt, this.config, surfaceY);
 
-    // Run gravity, Archimedes buoyancy, drag, splashes, and collisions on all sprites
-    stepPhysics(this.state.objects, this.state, dt, this.config);
+    // Run gravity, Archimedes buoyancy, drag, splashes, and full collisions on all sprites
+    const onImpact = (hit) => {
+      if (this.state.impactEffects.length < 18) {
+        this.state.impactEffects.push({
+          x: hit.contactX,
+          y: hit.contactY,
+          kind: hit.kind,
+          strength: Math.min(1, hit.impactSpeed / 260),
+          life: 0,
+          maxLife: 0.28,
+        });
+      }
+    };
+    stepPhysics(this.state.objects, this.state, dt, this.config, undefined, undefined, onImpact);
+
+    // Update fading collision impact rings
+    const effects = this.state.impactEffects;
+    let write = 0;
+    for (let i = 0; i < effects.length; i++) {
+      effects[i].life += dt;
+      if (effects[i].life < effects[i].maxLife) {
+        effects[write++] = effects[i];
+      }
+    }
+    effects.length = write;
   }
 
   render() {

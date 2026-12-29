@@ -41,6 +41,7 @@ export function createInitialState(config = GAME_CONFIG, levelId = 1) {
     waterStatus: Math.abs(diff) <= tolerance + 1e-9 ? "matched" : diff < 0 ? "below" : "above",
     waterSurface: createWaterSurface(columns),
     waterParticles: [],
+    impactEffects: [],
     objects: createLevelObjects(preset ? preset.id : 1, config),
     waveTime: 0,
     worldTime: 0,

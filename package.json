@@ -1,13 +1,13 @@
 {
   "name": "water-level",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 9: smooth Raise Water & Lower Water player controls with gauge slider).",
+  "description": "Water Level — HTML5 Canvas game (Phase 10: collision detection between objects, platforms, and tank boundaries).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",
     "test": "node --test",
-    "check": "node --check scripts/dev-server.js && node --check js/config.js && node --check js/viewport.js && node --check js/level.js && node --check js/waterSystem.js && node --check js/waterSimulation.js && node --check js/physics.js && node --check js/sprites.js && node --check js/objects.js && node --check js/background.js && node --check js/state.js && node --check js/input.js && node --check js/renderer.js && node --check js/game.js && node --check js/main.js"
+    "check": "node --check scripts/dev-server.js && node --check js/config.js && node --check js/viewport.js && node --check js/level.js && node --check js/waterSystem.js && node --check js/waterSimulation.js && node --check js/collisions.js && node --check js/physics.js && node --check js/sprites.js && node --check js/objects.js && node --check js/background.js && node --check js/state.js && node --check js/input.js && node --check js/renderer.js && node --check js/game.js && node --check js/main.js"
   },
   "engines": {
     "node": ">=20.0.0"

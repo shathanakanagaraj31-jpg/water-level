@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from "./config.js";
 import { LEVEL_DATA } from "./level.js";
 import { disturbWaterSurface, sampleWaterSurfaceOffset } from "./waterSimulation.js";
+import { resolveAllCollisions } from "./collisions.js";
 
 export const PHYSICS_CONFIG = Object.freeze({
   gravity: 680, // px / s^2 downward
@@ -163,37 +164,8 @@ function getLocalWaveSlope(obj, state, tank) {
   return (right - left) / (tank.width * 0.06);
 }
 
-function resolvePlatformCollisions(obj, prevBottom, platforms) {
-  const { halfW, halfH } = getHalfExtents(obj);
-  const objLeft = obj.x - halfW + 6;
-  const objRight = obj.x + halfW - 6;
-  const currBottom = obj.y + halfH;
-
-  if (obj.vy < 0) return;
-
-  for (const p of platforms) {
-    const overlapsX = objRight > p.x && objLeft < p.x + p.width;
-    if (!overlapsX) continue;
-
-    // Land cleanly on top of platform when crossing its surface downward
-    const wasAbove = prevBottom <= p.y + 8;
-    const nowOnOrBelow = currBottom >= p.y;
-    if (wasAbove && nowOnOrBelow) {
-      obj.y = p.y - halfH;
-      if (obj.vy > 85) {
-        obj.vy = -obj.vy * obj.restitution;
-      } else {
-        obj.vy = 0;
-      }
-      obj.vx *= 0.86;
-      obj.grounded = true;
-      break;
-    }
-  }
-}
-
 /**
- * Steps gravity, Archimedes buoyancy, drag, splash ripples, and wall/platform collisions.
+ * Steps gravity, Archimedes buoyancy, drag, splash ripples, and wall/platform/object collisions.
  */
 export function stepPhysics(
   objects,
@@ -201,7 +173,8 @@ export function stepPhysics(
   dt,
   config = GAME_CONFIG,
   physics = PHYSICS_CONFIG,
-  platforms = LEVEL_DATA.platforms
+  platforms = LEVEL_DATA.platforms,
+  onImpact = null
 ) {
   if (!Array.isArray(objects) || dt <= 0) return;
 
@@ -209,9 +182,6 @@ export function stepPhysics(
   const subSteps = physics.subSteps || 2;
   const stepDt = clampedDt / subSteps;
   const { tank } = config;
-  const leftWall = tank.x;
-  const rightWall = tank.x + tank.width;
-  const floorY = tank.y + tank.height;
 
   for (let s = 0; s < subSteps; s++) {
     for (const obj of objects) {
@@ -226,8 +196,7 @@ export function stepPhysics(
         continue;
       }
 
-      const { halfW, halfH } = getHalfExtents(obj);
-      const prevBottom = obj.y + halfH;
+      const { halfH } = getHalfExtents(obj);
       const surfaceY = getLocalSurfaceY(obj, state, tank);
       const submerged = computeSubmergedFraction(obj, surfaceY);
 
@@ -246,7 +215,7 @@ export function stepPhysics(
       const gravityForce = obj.mass * physics.gravity;
       const displacedWaterMass = physics.waterDensity * obj.volume * submerged;
       const buoyancyForce = displacedWaterMass * physics.gravity;
-      let ay = (gravityForce - buoyancyForce) / obj.mass;
+      const ay = (gravityForce - buoyancyForce) / obj.mass;
 
       // Fluid drag proportional to submersion + light air drag
       const drag = obj.dragAir * (1 - submerged) + obj.dragWater * submerged;
@@ -269,37 +238,20 @@ export function stepPhysics(
       obj.x += obj.vx * stepDt;
       obj.y += obj.vy * stepDt;
 
-      // Resolve tank side walls
-      if (obj.x - halfW < leftWall) {
-        obj.x = leftWall + halfW;
-        obj.vx = Math.abs(obj.vx) * obj.restitution;
-      } else if (obj.x + halfW > rightWall) {
-        obj.x = rightWall - halfW;
-        obj.vx = -Math.abs(obj.vx) * obj.restitution;
-      }
-
-      // Resolve tank top ceiling gently
+      // Keep top safe check for very tall bounces
       if (obj.y - halfH < tank.y) {
         obj.y = tank.y + halfH;
         obj.vy = Math.max(0, obj.vy);
       }
+    }
 
-      // Resolve fixed platforms (one-way landing on top edge)
-      if (Array.isArray(platforms) && platforms.length > 0) {
-        resolvePlatformCollisions(obj, prevBottom, platforms);
-      }
+    // Resolve object ↔ object, object ↔ platform (4-side), and object ↔ tank boundary collisions
+    resolveAllCollisions(objects, tank, platforms, onImpact);
 
-      // Resolve tank seabed floor
-      if (obj.y + halfH >= floorY) {
-        obj.y = floorY - halfH;
-        if (obj.vy > 75) {
-          obj.vy = -obj.vy * obj.restitution;
-        } else {
-          obj.vy = 0;
-        }
-        obj.vx *= 0.85;
-        obj.grounded = true;
-      }
+    for (const obj of objects) {
+      if (obj.isDragged) continue;
+      const surfaceY = getLocalSurfaceY(obj, state, tank);
+      const submerged = computeSubmergedFraction(obj, surfaceY);
 
       // Angular tilt: settle toward local wave slope when floating, or level when resting
       let targetAngle = 0;
