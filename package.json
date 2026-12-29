@@ -1,0 +1,15 @@
+{
+  "name": "water-level",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Water Level — HTML5 Canvas game (Phase 1: project initialization).",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/dev-server.js",
+    "test": "node --test",
+    "check": "node --check scripts/dev-server.js && node --check js/config.js && node --check js/state.js && node --check js/input.js && node --check js/renderer.js && node --check js/game.js && node --check js/main.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

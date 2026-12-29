@@ -1,0 +1,33 @@
+export const GAME_CONFIG = Object.freeze({
+  width: 900,
+  height: 540,
+  maxDeltaTime: 0.05,
+  tank: Object.freeze({
+    x: 130,
+    y: 78,
+    width: 640,
+    height: 392,
+    borderRadius: 16,
+  }),
+  initialWaterLevel: 0.42,
+  targetWaterLevel: 0.72,
+  wave: Object.freeze({
+    amplitude: 6,
+    frequency: 0.018,
+    speed: 2.2,
+  }),
+  colors: Object.freeze({
+    skyTop: "#0a2540",
+    skyBottom: "#061829",
+    tankBg: "#0d2e4c",
+    tankBorder: "rgba(125, 211, 252, 0.55)",
+    gridLine: "rgba(186, 230, 253, 0.14)",
+    waterTop: "#38bdf8",
+    waterMid: "#0284c7",
+    waterDeep: "#075985",
+    waterHighlight: "rgba(224, 242, 254, 0.55)",
+    targetLine: "#fbbf24",
+    textPrimary: "#e6f4ff",
+    textMuted: "#93b4d0",
+  }),
+});

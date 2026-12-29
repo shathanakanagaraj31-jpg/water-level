@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs and temp files
+*.log
+npm-debug.log*
+tmp/
+dist/
+build/
+
+# Firmware / PlatformIO / Arduino build outputs
+.pio/
+*.hex
+*.elf
+*.bin
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
