@@ -54,17 +54,6 @@ export function setupCanvas(canvas, container = canvas.parentElement, config = G
   return { ctx, metrics };
 }
 
-function drawRoundedRectPath(ctx, x, y, width, height, radius) {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + width, y, x + width, y + height, r);
-  ctx.arcTo(x + width, y + height, x, y + height, r);
-  ctx.arcTo(x, y + height, x, y, r);
-  ctx.arcTo(x, y, x + width, y, r);
-  ctx.closePath();
-}
-
 function drawOverlayText(ctx, state, config, metrics) {
   const { width, height, tank, colors } = config;
 
@@ -73,32 +62,12 @@ function drawOverlayText(ctx, state, config, metrics) {
   ctx.textBaseline = "middle";
   ctx.fillStyle = colors.textMuted;
   ctx.font = '700 15px system-ui, -apple-system, "Segoe UI", sans-serif';
+  const levelLabel = `LEVEL ${state.level}: ${(state.levelName || "Coral Bay").toUpperCase()}`;
   const topLabel =
     state.phase === "playing"
-      ? `CORAL TANK · RUNNING ${state.elapsedTime.toFixed(1)}s`
-      : "CORAL TANK · READY";
+      ? `${levelLabel} · ${state.elapsedTime.toFixed(1)}s`
+      : levelLabel;
   ctx.fillText(topLabel, width / 2, tank.y - 34);
-
-  // Ready prompt badge positioned neatly above the center platforms
-  if (state.phase === "ready") {
-    const centerX = width / 2;
-    const centerY = tank.y + 82;
-
-    ctx.fillStyle = "rgba(8, 36, 56, 0.8)";
-    drawRoundedRectPath(ctx, centerX - 225, centerY - 40, 450, 80, 16);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = colors.textPrimary;
-    ctx.font = '700 24px system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.fillText("Tank Environment Ready", centerX, centerY - 10);
-
-    ctx.fillStyle = colors.textMuted;
-    ctx.font = '500 14px system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.fillText("Press Space or click Start Game to begin", centerX, centerY + 18);
-  }
 
   // Subtle corner coordinate-space readout below tank bottom wall
   if (metrics) {

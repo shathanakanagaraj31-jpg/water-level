@@ -1,8 +1,8 @@
 {
   "name": "water-level",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 3: colorful water tank background, walls, platforms, and underwater decorations).",
+  "description": "Water Level — HTML5 Canvas game (Phase 4: starting menu with title, play button, and level selection).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",

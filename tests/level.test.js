@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GAME_CONFIG } from "../js/config.js";
-import { LEVEL_DATA, TANK_PLATFORMS, TANK_WALLS, UNDERWATER_DECORATIONS } from "../js/level.js";
+import {
+  LEVEL_DATA,
+  LEVEL_PRESETS,
+  TANK_PLATFORMS,
+  TANK_WALLS,
+  UNDERWATER_DECORATIONS,
+  getLevelPreset,
+} from "../js/level.js";
 
 test("all platforms sit strictly inside the tank inner bounds", () => {
   const { x, y, right, bottom } = LEVEL_DATA.bounds;
@@ -37,4 +44,16 @@ test("decorations are anchored inside the horizontal tank span", () => {
   for (const b of UNDERWATER_DECORATIONS.bubbles) {
     assert.ok(b.x >= x && b.x <= right, "bubble out of horizontal bounds");
   }
+});
+
+test("level presets are unique and have valid water targets", () => {
+  assert.ok(LEVEL_PRESETS.length >= 3);
+  const ids = new Set();
+  for (const preset of LEVEL_PRESETS) {
+    assert.ok(!ids.has(preset.id), `duplicate preset id ${preset.id}`);
+    ids.add(preset.id);
+    assert.ok(preset.initialWaterLevel >= 0 && preset.initialWaterLevel < 1);
+    assert.ok(preset.targetWaterLevel > preset.initialWaterLevel && preset.targetWaterLevel <= 1);
+  }
+  assert.equal(getLevelPreset(999).id, LEVEL_PRESETS[0].id);
 });

@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from "./config.js";
+import { LEVEL_PRESETS, getLevelPreset } from "./level.js";
 import { createInitialState } from "./state.js";
 import { InputManager } from "./input.js";
 import { renderGame, setupCanvas } from "./renderer.js";
@@ -9,11 +10,12 @@ export class Game {
     this.container = container;
     this.hud = hudElements;
     this.config = config;
+    this.selectedLevel = 1;
 
     const { ctx, metrics } = setupCanvas(canvas, container, config);
     this.ctx = ctx;
     this.viewport = metrics;
-    this.state = createInitialState(config);
+    this.state = createInitialState(config, this.selectedLevel);
     this.input = new InputManager(canvas, {
       config,
       onStart: () => {
@@ -22,6 +24,12 @@ export class Game {
         }
       },
       onReset: () => this.reset(),
+      onMenu: () => this.openMenu(),
+      onSelectLevel: (levelId) => {
+        if (this.state.phase === "ready" && LEVEL_PRESETS.some((l) => l.id === levelId)) {
+          this.selectLevel(levelId);
+        }
+      },
     });
 
     this.rafId = null;
@@ -42,14 +50,44 @@ export class Game {
     this._startLoop();
   }
 
+  selectLevel(levelId) {
+    const preset = getLevelPreset(levelId);
+    this.selectedLevel = preset.id;
+
+    // Preview the selected level live on the tank behind the menu
+    const { worldTime, waveTime } = this.state;
+    this.state = createInitialState(this.config, preset.id);
+    this.state.worldTime = worldTime;
+    this.state.waveTime = waveTime;
+
+    this.syncHud();
+    this.render();
+  }
+
   start() {
     if (this.state.phase === "playing") return;
     this.state.phase = "playing";
     this.syncHud();
   }
 
+  openMenu() {
+    const { worldTime, waveTime } = this.state;
+    this.state = createInitialState(this.config, this.selectedLevel);
+    this.state.worldTime = worldTime;
+    this.state.waveTime = waveTime;
+    this.syncHud();
+    this.render();
+  }
+
   reset() {
-    this.state = createInitialState(this.config);
+    const wasPlaying = this.state.phase === "playing";
+    const { worldTime, waveTime } = this.state;
+    this.state = createInitialState(this.config, this.selectedLevel);
+    this.state.worldTime = worldTime;
+    this.state.waveTime = waveTime;
+    if (wasPlaying) {
+      this.state.phase = "playing";
+    }
     this.syncHud();
     this.render();
   }
@@ -91,7 +129,7 @@ export class Game {
 
   syncHud() {
     const statusLabels = {
-      ready: "Ready",
+      ready: "Menu",
       playing: "Playing",
       paused: "Paused",
       gameover: "Game Over",
@@ -108,6 +146,22 @@ export class Game {
     if (this.hud.canvasInfo && this.viewport) {
       const scalePercent = Math.round(this.viewport.scale * 100);
       this.hud.canvasInfo.textContent = `${this.viewport.logicalWidth}×${this.viewport.logicalHeight} · ${scalePercent}%`;
+    }
+    if (this.hud.menuOverlay) {
+      this.hud.menuOverlay.classList.toggle("is-hidden", this.state.phase !== "ready");
+    }
+    if (this.hud.levelSummary) {
+      const preset = getLevelPreset(this.selectedLevel);
+      this.hud.levelSummary.textContent = `Level ${preset.id}: ${preset.name} · Start ${Math.round(
+        preset.initialWaterLevel * 100
+      )}% → Target ${Math.round(preset.targetWaterLevel * 100)}%`;
+    }
+    if (this.hud.levelButtons) {
+      for (const btn of this.hud.levelButtons) {
+        const isSelected = Number(btn.dataset.levelId) === this.selectedLevel;
+        btn.classList.toggle("is-selected", isSelected);
+        btn.setAttribute("aria-checked", String(isSelected));
+      }
     }
   }
 

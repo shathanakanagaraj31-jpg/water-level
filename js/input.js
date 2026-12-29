@@ -6,10 +6,12 @@ import { screenToLogical } from "./viewport.js";
  * Ready to be wired to player actions in upcoming gameplay phases.
  */
 export class InputManager {
-  constructor(targetElement, { onStart, onReset, config = GAME_CONFIG } = {}) {
+  constructor(targetElement, { onStart, onReset, onMenu, onSelectLevel, config = GAME_CONFIG } = {}) {
     this.targetElement = targetElement;
     this.onStart = onStart;
     this.onReset = onReset;
+    this.onMenu = onMenu;
+    this.onSelectLevel = onSelectLevel;
     this.config = config;
     this.keys = new Set();
     this.pointer = { x: 0, y: 0, isDown: false };
@@ -50,11 +52,20 @@ export class InputManager {
   _handleKeyDown(event) {
     this.keys.add(event.code);
 
-    if (event.code === "Space") {
+    if (event.code === "Space" || event.code === "Enter") {
+      // Avoid hijacking Enter/Space when a focused button handles its own click
+      const isButtonFocused = document.activeElement && document.activeElement.tagName === "BUTTON";
+      if (isButtonFocused && event.code === "Enter") return;
+
       event.preventDefault();
       if (this.onStart) this.onStart();
     } else if (event.code === "KeyR") {
       if (this.onReset) this.onReset();
+    } else if (event.code === "Escape") {
+      if (this.onMenu) this.onMenu();
+    } else if (this.onSelectLevel && /^Digit[1-9]$/.test(event.code)) {
+      const levelId = Number(event.code.replace("Digit", ""));
+      this.onSelectLevel(levelId);
     }
   }
 

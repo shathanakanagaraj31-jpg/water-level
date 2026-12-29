@@ -156,9 +156,49 @@ export const UNDERWATER_DECORATIONS = Object.freeze({
   ]),
 });
 
+export const LEVEL_PRESETS = Object.freeze([
+  Object.freeze({
+    id: 1,
+    name: "Coral Bay",
+    difficulty: "Easy",
+    initialWaterLevel: 0.42,
+    targetWaterLevel: 0.72,
+    accent: "#2dd4bf",
+  }),
+  Object.freeze({
+    id: 2,
+    name: "Sunlit Reef",
+    difficulty: "Normal",
+    initialWaterLevel: 0.3,
+    targetWaterLevel: 0.65,
+    accent: "#38bdf8",
+  }),
+  Object.freeze({
+    id: 3,
+    name: "Deep Trench",
+    difficulty: "Hard",
+    initialWaterLevel: 0.22,
+    targetWaterLevel: 0.8,
+    accent: "#c084fc",
+  }),
+  Object.freeze({
+    id: 4,
+    name: "Tide Surge",
+    difficulty: "Expert",
+    initialWaterLevel: 0.58,
+    targetWaterLevel: 0.88,
+    accent: "#fb923c",
+  }),
+]);
+
+export function getLevelPreset(levelId) {
+  return LEVEL_PRESETS.find((lvl) => lvl.id === Number(levelId)) || LEVEL_PRESETS[0];
+}
+
 export const LEVEL_DATA = Object.freeze({
   bounds: Object.freeze({ x, y, width, height, right, bottom, wallThickness, floorThickness }),
   walls: TANK_WALLS,
   platforms: TANK_PLATFORMS,
   decorations: UNDERWATER_DECORATIONS,
+  presets: LEVEL_PRESETS,
 });

@@ -1,4 +1,35 @@
+import { LEVEL_PRESETS } from "./level.js";
 import { Game } from "./game.js";
+
+function buildLevelButtons(gridEl, onSelect) {
+  if (!gridEl) return [];
+  gridEl.innerHTML = "";
+
+  return LEVEL_PRESETS.map((preset) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "level-card";
+    btn.dataset.levelId = String(preset.id);
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", "false");
+    btn.style.setProperty("--level-accent", preset.accent);
+
+    btn.innerHTML = `
+      <span class="level-card-top">
+        <span class="level-num">Level ${preset.id}</span>
+        <span class="level-diff">${preset.difficulty}</span>
+      </span>
+      <span class="level-name">${preset.name}</span>
+      <span class="level-meta">${Math.round(preset.initialWaterLevel * 100)}% → ${Math.round(
+      preset.targetWaterLevel * 100
+    )}% target</span>
+    `;
+
+    btn.addEventListener("click", () => onSelect(preset.id));
+    gridEl.appendChild(btn);
+    return btn;
+  });
+}
 
 function bootstrap() {
   const canvas = document.getElementById("game-canvas");
@@ -7,22 +38,41 @@ function bootstrap() {
     throw new Error("Canvas element #game-canvas not found.");
   }
 
+  let game = null;
+  const levelGrid = document.getElementById("level-grid");
+  const levelButtons = buildLevelButtons(levelGrid, (levelId) => {
+    if (game) game.selectLevel(levelId);
+  });
+
   const hud = {
     level: document.getElementById("hud-level"),
     water: document.getElementById("hud-water"),
     score: document.getElementById("hud-score"),
     status: document.getElementById("hud-status"),
     canvasInfo: document.getElementById("hud-canvas-info"),
+    menuOverlay: document.getElementById("start-menu"),
+    levelSummary: document.getElementById("selected-level-summary"),
+    levelButtons,
   };
 
-  const game = new Game(canvas, hud, undefined, stage || canvas.parentElement);
+  game = new Game(canvas, hud, undefined, stage || canvas.parentElement);
   game.init();
 
+  const playBtn = document.getElementById("btn-play");
   const startBtn = document.getElementById("btn-start");
+  const menuBtn = document.getElementById("btn-menu");
   const resetBtn = document.getElementById("btn-reset");
+
+  if (playBtn) {
+    playBtn.addEventListener("click", () => game.start());
+  }
 
   if (startBtn) {
     startBtn.addEventListener("click", () => game.start());
+  }
+
+  if (menuBtn) {
+    menuBtn.addEventListener("click", () => game.openMenu());
   }
 
   if (resetBtn) {

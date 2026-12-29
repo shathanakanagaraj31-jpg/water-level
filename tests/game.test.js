@@ -19,3 +19,11 @@ test("createInitialState returns valid Phase 1 defaults", () => {
   assert.equal(state.waveTime, 0);
   assert.equal(state.elapsedTime, 0);
 });
+
+test("createInitialState applies selected level preset values", () => {
+  const state = createInitialState(GAME_CONFIG, 3);
+  assert.equal(state.level, 3);
+  assert.equal(state.levelName, "Deep Trench");
+  assert.equal(state.waterLevel, 0.22);
+  assert.equal(state.targetWaterLevel, 0.8);
+});
