@@ -54,6 +54,7 @@ function buildLevelButtons(gridEl, onSelect) {
     btn.type = "button";
     btn.className = "level-card";
     btn.dataset.levelId = String(preset.id);
+    btn.dataset.difficulty = preset.difficulty;
     btn.setAttribute("role", "radio");
     btn.setAttribute("aria-checked", "false");
     btn.style.setProperty("--level-accent", preset.accent);

@@ -20,6 +20,7 @@ export class Game {
     this.hud = hudElements;
     this.config = config;
     this.selectedLevel = 1;
+    this.unlockedLevel = this._loadUnlockedLevel();
 
     const { ctx, metrics } = setupCanvas(canvas, container, config);
     this.ctx = ctx;
@@ -62,6 +63,39 @@ export class Game {
     this._tick = this._tick.bind(this);
     this._handleResize = this._handleResize.bind(this);
     this._handleDprChange = this._handleDprChange.bind(this);
+  }
+
+  _loadUnlockedLevel() {
+    try {
+      const saved = Number(window.localStorage?.getItem("waterLevel.unlockedLevel"));
+      if (Number.isFinite(saved) && saved >= 2) {
+        return Math.min(LEVEL_PRESETS.length, Math.floor(saved));
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+    return 2; // Levels 1 & 2 accessible; completing Level 2 unlocks Level 3
+  }
+
+  _saveUnlockedLevel() {
+    try {
+      window.localStorage?.setItem("waterLevel.unlockedLevel", String(this.unlockedLevel));
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }
+
+  isLevelUnlocked(levelId) {
+    return Number(levelId) <= this.unlockedLevel;
+  }
+
+  unlockNextLevel() {
+    if (this.state.level >= this.unlockedLevel && this.unlockedLevel < LEVEL_PRESETS.length) {
+      this.unlockedLevel = Math.min(LEVEL_PRESETS.length, this.state.level + 1);
+      this._saveUnlockedLevel();
+      return true;
+    }
+    return false;
   }
 
   init() {
@@ -109,6 +143,7 @@ export class Game {
   }
 
   selectLevel(levelId) {
+    if (!this.isLevelUnlocked(levelId)) return;
     this._handleDragEnd();
     const preset = getLevelPreset(levelId);
     this.selectedLevel = preset.id;
@@ -264,6 +299,7 @@ export class Game {
         this.state.holdMatchTime = (this.state.holdMatchTime || 0) + dt;
         if (this.state.holdMatchTime >= 1.25 && !controls.fill && !controls.drain) {
           this.state.phase = "won";
+          this.state.unlockedNext = this.unlockNextLevel();
           this.input.setVirtualControl("fill", false);
           this.input.setVirtualControl("drain", false);
           this.syncHud();
@@ -450,7 +486,9 @@ export class Game {
         }
         if (this.hud.resultSubtitle) {
           this.hud.resultSubtitle.textContent = isWon
-            ? `Level ${this.state.level} target reached and held steady.`
+            ? this.state.unlockedNext
+              ? `Level ${this.state.level} cleared! Level ${this.state.level + 1} unlocked!`
+              : `Level ${this.state.level} target reached and held steady.`
             : `Reach ${Math.round(this.state.targetWaterLevel * 100)}% before running out of moves.`;
         }
         if (this.hud.resultScore) this.hud.resultScore.textContent = String(this.state.score);
@@ -483,9 +521,17 @@ export class Game {
     }
     if (this.hud.levelButtons) {
       for (const btn of this.hud.levelButtons) {
-        const isSelected = Number(btn.dataset.levelId) === this.selectedLevel;
+        const id = Number(btn.dataset.levelId);
+        const unlocked = this.isLevelUnlocked(id);
+        const isSelected = id === this.selectedLevel;
+        btn.disabled = !unlocked;
+        btn.classList.toggle("is-locked", !unlocked);
         btn.classList.toggle("is-selected", isSelected);
         btn.setAttribute("aria-checked", String(isSelected));
+        const diffEl = btn.querySelector(".level-diff");
+        if (diffEl && btn.dataset.difficulty) {
+          diffEl.textContent = unlocked ? btn.dataset.difficulty : "Locked";
+        }
       }
     }
 
