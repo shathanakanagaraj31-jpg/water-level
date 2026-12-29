@@ -178,6 +178,19 @@ export class Game {
     this.syncHud();
   }
 
+  togglePause() {
+    this.audio.playButton();
+    if (this.state.phase === "playing") {
+      this.state.phase = "paused";
+      this.input.setVirtualControl("fill", false);
+      this.input.setVirtualControl("drain", false);
+      this.syncHud();
+    } else if (this.state.phase === "paused") {
+      this.state.phase = "playing";
+      this.syncHud();
+    }
+  }
+
   openMenu() {
     this._handleDragEnd();
     const { worldTime, waveTime } = this.state;
@@ -498,6 +511,13 @@ export class Game {
     }
     if (this.hud.menuOverlay) {
       this.hud.menuOverlay.classList.toggle("is-hidden", this.state.phase !== "ready");
+    }
+    if (this.hud.pauseOverlay) {
+      this.hud.pauseOverlay.classList.toggle("is-hidden", this.state.phase !== "paused");
+    }
+    if (this.hud.pauseBtn) {
+      this.hud.pauseBtn.disabled = this.state.phase !== "playing" && this.state.phase !== "paused";
+      this.hud.pauseBtn.textContent = this.state.phase === "paused" ? "Resume" : "Pause";
     }
     if (this.hud.resultOverlay) {
       const isWon = this.state.phase === "won";

@@ -1,8 +1,8 @@
 {
   "name": "water-level",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 23: smooth sprite movements, water effects, transitions, and victory animations).",
+  "description": "Water Level — HTML5 Canvas game (Phase 24: Pause, Resume, Restart, and Main Menu controls).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",

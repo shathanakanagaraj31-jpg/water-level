@@ -104,6 +104,8 @@ function bootstrap() {
     status: document.getElementById("hud-status"),
     canvasInfo: document.getElementById("hud-canvas-info"),
     menuOverlay: document.getElementById("start-menu"),
+    pauseOverlay: document.getElementById("pause-overlay"),
+    pauseBtn: document.getElementById("btn-pause"),
     resultOverlay: document.getElementById("result-overlay"),
     resultBadge: document.getElementById("result-badge"),
     resultStars: document.getElementById("result-stars"),
@@ -183,6 +185,22 @@ function bootstrap() {
   if (replayBtn) {
     replayBtn.addEventListener("click", () => game.replay());
   }
+  const pauseBtn = document.getElementById("btn-pause");
+  const resumeBtn = document.getElementById("btn-resume");
+  const pauseRestartBtn = document.getElementById("btn-pause-restart");
+  const pauseMenuBtn = document.getElementById("btn-pause-menu");
+
+  if (pauseBtn) pauseBtn.addEventListener("click", () => game.togglePause());
+  if (resumeBtn) resumeBtn.addEventListener("click", () => game.togglePause());
+  if (pauseRestartBtn) pauseRestartBtn.addEventListener("click", () => game.replay());
+  if (pauseMenuBtn) pauseMenuBtn.addEventListener("click", () => game.openMenu());
+
+  window.addEventListener("keydown", (event) => {
+    if (event.code === "KeyP") {
+      game.togglePause();
+    }
+  });
+
   if (resultMenuBtn) {
     resultMenuBtn.addEventListener("click", () => game.openMenu());
   }

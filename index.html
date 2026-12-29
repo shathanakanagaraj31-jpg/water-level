@@ -10,7 +10,7 @@
     <main class="game-shell">
       <header class="hud" aria-label="Game status">
         <div class="title-group">
-          <span class="phase-tag">Phase 23 · Animations</span>
+          <span class="phase-tag">Phase 24 · Pause & Restart</span>
           <h1>Water Level</h1>
         </div>
 
@@ -132,6 +132,24 @@
             </div>
           </div>
         </div>
+        <div id="pause-overlay" class="menu-overlay is-hidden" role="dialog" aria-modal="false" aria-labelledby="pause-title">
+          <div class="menu-card result-card">
+            <div class="menu-header">
+              <span class="phase-tag">Game Paused</span>
+              <h2 id="pause-title" class="menu-title">PAUSED</h2>
+              <p class="menu-subtitle">Take a breather — progress is held safely.</p>
+            </div>
+            <div class="result-actions">
+              <button id="btn-resume" type="button" class="btn-play">
+                <span>Resume</span>
+              </button>
+              <div class="buttons">
+                <button id="btn-pause-restart" type="button" class="btn btn-secondary">Restart</button>
+                <button id="btn-pause-menu" type="button" class="btn btn-secondary">Main Menu</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <footer class="controls">
@@ -183,6 +201,9 @@
           </p>
           <span id="hud-canvas-info" class="canvas-badge">1280×720 · 100%</span>
           <div class="buttons">
+            <button id="btn-pause" type="button" class="btn btn-secondary" title="Pause or resume game (P)">
+              Pause
+            </button>
             <button id="btn-mute" type="button" class="btn btn-secondary" title="Toggle sound effects & music">
               Sound: On
             </button>
