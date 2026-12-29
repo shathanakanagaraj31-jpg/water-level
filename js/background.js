@@ -738,7 +738,7 @@ function drawPlatforms(ctx, state, config) {
   const visualLevel =
     Number.isFinite(state?.displayWaterLevel) ? state.displayWaterLevel : (state?.waterLevel ?? 0);
   const surfaceY = tank.y + tank.height * (1 - visualLevel);
-  const platforms = getLevelPlatforms(state?.level || 1);
+  const platforms = getLevelPlatforms(state?.level || 1, state?.worldTime || 0);
 
   for (const p of platforms) {
     // Soft drop shadow beneath each platform

@@ -232,11 +232,18 @@ export const LEVEL_2_OBSTACLES = Object.freeze([
 
 /**
  * Returns the active solid platforms & obstacles for a given level.
+ * Optionally accepts worldTime to animate moving obstacles in Level 2+.
  */
-export function getLevelPlatforms(levelId = 1) {
+export function getLevelPlatforms(levelId = 1, worldTime = 0) {
   const id = Number(levelId);
   if (id >= 2) {
-    return Object.freeze([...TANK_PLATFORMS, ...LEVEL_2_OBSTACLES]);
+    const swayY = Math.sin(worldTime * 1.15) * 42;
+    const movingObstacles = LEVEL_2_OBSTACLES.map((obs) =>
+      obs.id === "reef-baffle-mid"
+        ? { ...obs, y: obs.y + swayY }
+        : obs
+    );
+    return Object.freeze([...TANK_PLATFORMS, ...movingObstacles]);
   }
   return TANK_PLATFORMS;
 }

@@ -1,8 +1,8 @@
 {
   "name": "water-level",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
-  "description": "Water Level — HTML5 Canvas game (Phase 15: medium Level 2 with extra objects, platforms, and obstacles).",
+  "description": "Water Level — HTML5 Canvas game (Phase 16: Level 2 moving obstacles, flotation, collisions, and limited moves).",
   "type": "module",
   "scripts": {
     "start": "node scripts/dev-server.js",

@@ -336,7 +336,7 @@ export class Game {
       dt,
       this.config,
       undefined,
-      getLevelPlatforms(this.state.level),
+      getLevelPlatforms(this.state.level, this.state.worldTime),
       onImpact
     );
 
